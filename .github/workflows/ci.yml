@@ -72,6 +72,7 @@ jobs:
               - custom_components/cfos_powerbrain/cfos_modbus/**
               - tests/lib/**
               - tests/registers.py
+              - script/dump_registers.py
             integration:
               - *workflow
               - *dependencies
@@ -163,6 +164,13 @@ jobs:
           --with "modbus-connection[tmodbus]${{ matrix.modbus-connection }}"
           --with pytest --with pytest-asyncio
           pytest tests/lib -p no:cacheprovider
+
+      - name: Bug-report script
+        # Its tests cover the dump; this starts its command line.
+        run: >
+          uv run --no-project
+          --with "modbus-connection[tmodbus]${{ matrix.modbus-connection }}"
+          python script/dump_registers.py --help
 
   quality-scale:
     name: Quality scale
