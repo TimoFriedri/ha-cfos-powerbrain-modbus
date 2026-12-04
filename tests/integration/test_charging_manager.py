@@ -9,6 +9,7 @@ from unittest.mock import patch
 from freezegun.api import FrozenDateTimeFactory
 from modbus_connection import ModbusConnectionError
 from modbus_connection.mock import MockModbusConnection, MockModbusUnit
+import probatio
 import pytest
 from pytest_homeassistant.common import (
     MockConfigEntry,
@@ -342,6 +343,24 @@ async def test_set_variable(
             {"config_entry_id": init_with_manager.entry_id, "name": "x", "value": 1},
             blocking=True,
         )
+
+
+@pytest.mark.usefixtures("init_with_manager")
+@pytest.mark.parametrize("value", [float("nan"), "nan", float("inf"), 1e30])
+async def test_set_variable_rejects_values_out_of_range(
+    hass: HomeAssistant, manager_unit: MockModbusUnit, value: float | str
+) -> None:
+    """NaN, infinity and huge numbers never reach the Charging Manager's formulas."""
+    writes = record_writes(manager_unit)
+
+    with pytest.raises(probatio.Invalid):
+        await hass.services.async_call(
+            DOMAIN,
+            "set_charging_manager_variable",
+            {"name": "night_rate", "value": value},
+            blocking=True,
+        )
+    assert writes == []
 
 
 @pytest.mark.usefixtures("init_with_manager")

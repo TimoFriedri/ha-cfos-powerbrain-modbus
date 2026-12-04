@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import math
 
 from .const import MAX_CHARGING_CURRENT, MIN_CHARGING_CURRENT
+
+FLOAT32_MAX = 3.4028234663852886e38
 
 
 def in_range(low: float, high: float) -> Callable[[float], float]:
@@ -16,6 +19,13 @@ def in_range(low: float, high: float) -> Callable[[float], float]:
         return value
 
     return validate
+
+
+def float32(value: float) -> float:
+    """Accept a number a 32-bit float register holds, but no NaN or infinity."""
+    if not math.isfinite(value) or abs(value) > FLOAT32_MAX:
+        raise ValueError(f"{value} is not a finite 32-bit float")
+    return value
 
 
 def charging_current(value: float) -> float:

@@ -19,12 +19,18 @@ from .coordinator import CfosConfigEntry
 SERVICE_SET_CHARGING_MANAGER_VARIABLE = "set_charging_manager_variable"
 
 ATTR_VALUE = "value"
+MAX_VARIABLE_VALUE = 1_000_000
+"""Largest value the action takes either way, as the selector in services.yaml."""
 
 SET_CHARGING_MANAGER_VARIABLE_SCHEMA = probatio.Schema(
     {
         probatio.Optional(ATTR_CONFIG_ENTRY_ID): str,
         probatio.Required(ATTR_NAME): str,
-        probatio.Required(ATTR_VALUE): probatio.Coerce(float),
+        # Range also turns away NaN, which no comparison accepts.
+        probatio.Required(ATTR_VALUE): probatio.All(
+            probatio.Coerce(float),
+            probatio.Range(min=-MAX_VARIABLE_VALUE, max=MAX_VARIABLE_VALUE),
+        ),
     }
 )
 

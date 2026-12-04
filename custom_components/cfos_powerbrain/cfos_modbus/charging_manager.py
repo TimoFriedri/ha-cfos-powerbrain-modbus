@@ -26,7 +26,7 @@ from modbus_connection.model.sunspec import (
 )
 
 from .device import CfosDevice, UnsupportedDeviceError
-from .validators import in_range
+from .validators import float32 as float32_value, in_range
 
 if TYPE_CHECKING:
     from modbus_connection import ModbusUnit
@@ -161,14 +161,14 @@ class CmVariable(Component):
     """A Charging Manager variable: a 20-register name and a float value."""
 
     name = string(2, 20)
-    value = float32(22, writable=True)
+    value = float32(22, writable=float32_value)
 
 
 class CmVariableLongName(Component):
     """A Charging Manager variable with a 21-register name."""
 
     name = string(2, 21)
-    value = float32(23, writable=True)
+    value = float32(23, writable=float32_value)
 
 
 class CmVariables(SunSpecComponent):
