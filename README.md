@@ -235,8 +235,9 @@ data:
 
 - The wallbox applies **Fail-safe current** (8085; 0 A stops charging) when no
   Modbus request arrived for **Fail-safe timeout** (8083, 300 s by default).
-- Every poll (10 s by default) counts, so it only triggers while Home
-  Assistant is down or cannot reach the wallbox.
+- Every poll (10 s by default, 30 s at most) counts, so it only triggers while
+  Home Assistant is down or cannot reach the wallbox. Hence the timeout is 0
+  (off) or at least 60 s.
 - Both values are flash: set them once to what should happen then.
 
 ## Example: follow solar surplus

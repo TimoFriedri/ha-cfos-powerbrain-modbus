@@ -24,6 +24,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.cfos_powerbrain.cfos_modbus import MIN_FAIL_SAFE_DURATION
+from custom_components.cfos_powerbrain.const import MAX_SCAN_INTERVAL
 from tests.integration.conftest import poll
 from tests.registers import record_writes, wallbox, words
 
@@ -195,6 +197,30 @@ async def test_rejected_value(hass: HomeAssistant, evse: MockModbusUnit) -> None
             {
                 ATTR_ENTITY_ID: "number.cfos_power_brain_wallbox_cable_current_override",
                 ATTR_VALUE: 3,
+            },
+            blocking=True,
+        )
+    assert writes == []
+
+
+def test_polling_never_trips_the_fail_safe() -> None:
+    """The slowest polling interval leaves room within the shortest timeout."""
+    assert 2 * MAX_SCAN_INTERVAL <= MIN_FAIL_SAFE_DURATION
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
+async def test_fail_safe_timeout_shorter_than_a_minute_is_rejected(
+    hass: HomeAssistant, evse: MockModbusUnit
+) -> None:
+    writes = record_writes(evse)
+
+    with pytest.raises(HomeAssistantError, match="neither 0"):
+        await hass.services.async_call(
+            "number",
+            SERVICE_SET_VALUE,
+            {
+                ATTR_ENTITY_ID: "number.cfos_power_brain_wallbox_fail_safe_timeout",
+                ATTR_VALUE: 5,
             },
             blocking=True,
         )

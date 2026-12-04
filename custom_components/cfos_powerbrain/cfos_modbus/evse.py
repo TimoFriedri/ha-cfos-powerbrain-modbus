@@ -18,7 +18,12 @@ from modbus_connection.model import (
 )
 
 from .enums import ChargePilotState, PhaseRelay, S0Inputs, charge_pilot_state
-from .validators import charging_current, charging_current_or_off, in_range
+from .validators import (
+    charging_current,
+    charging_current_or_off,
+    fail_safe_duration,
+    in_range,
+)
 
 # Registers the map leaves undocumented sit between the blocks, so every
 # component names the ranges it may read instead of bridging gaps.
@@ -174,8 +179,11 @@ class EvseSettings(Component):
     default_charging_enabled = boolean(8082, writable=True)
     """``EvseStatus.charging_enabled`` after a reboot."""
 
-    fail_safe_duration = uint32(8083, writable=in_range(0, 86400), unit="s")
-    """Seconds without Modbus traffic before ``fail_safe_current`` applies; 0 disables."""
+    fail_safe_duration = uint32(8083, writable=fail_safe_duration, unit="s")
+    """Seconds without Modbus traffic before ``fail_safe_current`` applies; 0 disables.
+
+    At least ``MIN_FAIL_SAFE_DURATION`` otherwise, so it never trips between polls.
+    """
 
     fail_safe_current = gauge(
         8085, 0.1, signed=False, writable=charging_current_or_off, unit="A"

@@ -213,6 +213,19 @@ async def test_write_volatile_controls(unit: MockModbusUnit) -> None:
     ]
 
 
+@pytest.mark.parametrize("seconds", [5, 59, 86401])
+async def test_fail_safe_timeout_outlasts_the_polls(
+    unit: MockModbusUnit, seconds: int
+) -> None:
+    """A timeout shorter than a minute would trip between two polls."""
+    device = CfosWallbox(unit)
+    writes = record_writes(unit)
+
+    with pytest.raises(ValueError, match="neither 0"):
+        await device.settings.write("fail_safe_duration", seconds)
+    assert writes == []
+
+
 async def test_write_fail_safe(unit: MockModbusUnit) -> None:
     device = CfosWallbox(unit)
     writes = record_writes(unit)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 import math
 
-from .const import MAX_CHARGING_CURRENT, MIN_CHARGING_CURRENT
+from .const import MAX_CHARGING_CURRENT, MIN_CHARGING_CURRENT, MIN_FAIL_SAFE_DURATION
 
 FLOAT32_MAX = 3.4028234663852886e38
 
@@ -19,6 +19,21 @@ def in_range(low: float, high: float) -> Callable[[float], float]:
         return value
 
     return validate
+
+
+def off_or_in_range(low: float, high: float) -> Callable[[float], float]:
+    """Accept 0, which switches the function off, or a value within the range."""
+
+    def validate(value: float) -> float:
+        if value != 0 and not low <= value <= high:
+            raise ValueError(f"{value} is neither 0 (off) nor within {low}..{high}")
+        return value
+
+    return validate
+
+
+fail_safe_duration = off_or_in_range(MIN_FAIL_SAFE_DURATION, 86400)
+"""Accept 0 (off) or a timeout long enough not to trip between polls."""
 
 
 def float32(value: float) -> float:
