@@ -207,7 +207,8 @@ changes from `unavailable`.
 
 `cfos_powerbrain.set_charging_manager_variable` gives a variable a fixed value,
 replacing its formula. Not saved by the Charging Manager; set it as often as
-needed. Needs the Charging Manager switched on.
+needed. Needs the Charging Manager switched on. Administrators only: other
+users cannot call it.
 
 | Field | Required | Description |
 | --- | --- | --- |
