@@ -137,9 +137,11 @@ async def _async_setup_s0_meter(
         hass, entry, meter, interval, f"{entry.title} S0 meter {number}", optional=True
     )
     # Optional: its entities go unavailable while it does not answer instead
-    # of holding up the wallbox.
+    # of holding up the wallbox. Its settings wait for their own poll then,
+    # so an unreachable meter costs one timeout, not two.
     await readings.async_refresh()
-    await settings.async_refresh()
+    if readings.last_update_success:
+        await settings.async_refresh()
     prefix = f"{serial}_s0_{number}"
     return CfosUnitData(
         device=meter,

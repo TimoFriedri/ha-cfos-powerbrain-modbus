@@ -266,7 +266,8 @@ async def test_unanswering_s0_meter_does_not_block_setup(
     config_entry: MockConfigEntry,
     mock_modbus: dict[int, MockModbusConnection],
 ) -> None:
-    mock_modbus[4702].for_unit(2).fail_requests(ModbusTimeoutError("no answer"))
+    meter = mock_modbus[4702].for_unit(2)
+    meter.fail_requests(ModbusTimeoutError("no answer"))
     config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
         config_entry, options={CONF_S0_METERS: ["1"]}
@@ -280,6 +281,8 @@ async def test_unanswering_s0_meter_does_not_block_setup(
         == STATE_UNAVAILABLE
     )
     assert hass.states.get("sensor.cfos_power_brain_wallbox_power").state == "7360"
+    # One timeout for the meter: its settings (8042-8047) were not tried too.
+    assert [event.address for event in meter.read_events] == [8000]
 
 
 async def test_s0_meter_of_another_vendor_does_not_fail_the_entry(
