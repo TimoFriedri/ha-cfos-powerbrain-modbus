@@ -56,13 +56,20 @@ from .coordinator import CfosConfigEntry
 _LOGGER = logging.getLogger(__name__)
 
 
+def _integer(value: float) -> int:
+    """The number as an int; a fraction is refused rather than cut off."""
+    if value != int(value):
+        raise probatio.Invalid("expected a whole number")
+    return int(value)
+
+
 def _whole_number(maximum: int) -> probatio.All[Any]:
     """A whole number from 1 to ``maximum``, typed into a box."""
     return probatio.All(
         NumberSelector(
             NumberSelectorConfig(mode=NumberSelectorMode.BOX, min=1, max=maximum)
         ),
-        probatio.Coerce(int),
+        _integer,
     )
 
 
