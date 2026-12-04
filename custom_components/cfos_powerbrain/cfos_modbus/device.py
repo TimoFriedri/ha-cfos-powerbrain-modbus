@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, override
 
@@ -21,7 +22,7 @@ class UnsupportedDeviceError(Exception):
     """The unit answers, but does not identify as a cFos device."""
 
 
-class CfosDevice(Device):
+class CfosDevice(Device, ABC):
     """A cFos Modbus unit, polled as readings and settings."""
 
     IDENTITY: tuple[str, ...] = ()
@@ -31,14 +32,14 @@ class CfosDevice(Device):
     SETTINGS: tuple[str, ...] = ()
 
     @property
+    @abstractmethod
     def serial_number(self) -> str | None:
         """Serial number of the device."""
-        raise NotImplementedError
 
     @property
+    @abstractmethod
     def firmware_version(self) -> str | None:
         """Firmware version of the device."""
-        raise NotImplementedError
 
     @property
     def private_registers(self) -> Iterable[int]:
