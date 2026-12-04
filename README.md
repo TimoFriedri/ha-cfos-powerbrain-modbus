@@ -260,30 +260,52 @@ Only when Home Assistant is in control (see [above](#who-controls-charging)).
 ```yaml
 automation:
   - alias: "Wallbox follows PV surplus"
+    mode: single
     triggers:
-      - trigger: state
-        entity_id: sensor.pv_surplus_power   # your surplus in W
+      # Once a minute, not on every change of the surplus.
+      - trigger: time_pattern
+        minutes: "/1"
     conditions:
       - condition: state
         entity_id: binary_sensor.cfos_power_brain_wallbox_vehicle_connected
         state: "on"
     actions:
       - variables:
-          amps: "{{ (states('sensor.pv_surplus_power') | float(0) / (230 * 3)) | round(1) }}"
+          phases: 3   # 1 while charging on one phase
+          max_amps: 16   # your wallbox's maximum
+          # A surplus measured at the grid already lacks what the wallbox
+          # draws: add it back, or charging talks itself down.
+          watts: >-
+            {{ states('sensor.pv_surplus_power') | float(0)
+               + states('sensor.cfos_power_brain_wallbox_power') | float(0) }}
+          amps: "{{ (watts / (230 * phases)) | round(1) }}"
       - if: "{{ amps >= 6 }}"
         then:
           - action: number.set_value
             target:
               entity_id: number.cfos_power_brain_wallbox_charging_current_limit
             data:
-              value: "{{ [amps, 16] | min }}"
+              value: "{{ [amps, max_amps] | min }}"
           - action: switch.turn_on
             target:
               entity_id: switch.cfos_power_brain_wallbox_charging_enabled
         else:
-          - action: switch.turn_off
+          # Charge with the least current, and stop only after 10 minutes of
+          # it: passing clouds do not switch the contactor every time.
+          - action: number.set_value
             target:
-              entity_id: switch.cfos_power_brain_wallbox_charging_enabled
+              entity_id: number.cfos_power_brain_wallbox_charging_current_limit
+            data:
+              value: 6
+          - if:
+              - condition: state
+                entity_id: number.cfos_power_brain_wallbox_charging_current_limit
+                state: "6.0"
+                for: "00:10:00"
+            then:
+              - action: switch.turn_off
+                target:
+                  entity_id: switch.cfos_power_brain_wallbox_charging_enabled
 ```
 
 ## Compared with the HTTP API integration
