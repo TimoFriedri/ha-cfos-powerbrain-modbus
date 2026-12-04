@@ -25,6 +25,10 @@ Manager** (load management, solar surplus charging, charging rules).
   **Reconfigure** updates a changed one.
 - For the Charging Manager: its SunSpec server switched on, see
   [below](#charging-manager-setup).
+- A trusted network: Modbus TCP has no authentication, so anyone who reaches
+  ports 4701–4703 or the Charging Manager's SunSpec port can read and control
+  the wallbox. Never forward these ports to the internet; a separate network
+  for such devices is better still.
 
 ## Installation
 
