@@ -106,6 +106,29 @@ async def test_optional_entities(
     assert "switch.cfos_power_brain_wallbox_charging_enabled" in entity_ids
 
 
+async def test_meter_without_individual_phases(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    evse: MockModbusUnit,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Meter flag bit 0 clear: no phase currents, which would only read 0."""
+    evse.holding[8057] = 0
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    entity_ids = {
+        entry.entity_id
+        for entry in er.async_entries_for_config_entry(
+            entity_registry, config_entry.entry_id
+        )
+    }
+    assert "sensor.cfos_power_brain_wallbox_current_l1" not in entity_ids
+    assert "sensor.cfos_power_brain_wallbox_active_phases" not in entity_ids
+    assert "sensor.cfos_power_brain_wallbox_power" in entity_ids
+
+
 async def test_relay2_switch(
     hass: HomeAssistant, config_entry: MockConfigEntry, evse: MockModbusUnit
 ) -> None:

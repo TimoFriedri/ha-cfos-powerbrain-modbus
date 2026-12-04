@@ -97,8 +97,8 @@ Modbus slave ID 1, port 4701; per cFos'
 | 8058 | Total energy | sensor | read-only | with a meter (8112) |
 | 8058, 8092 | Session energy | sensor, derived | read-only | since plug-in; kept until the next session |
 | 8062 | Power | sensor | read-only | with a meter (8112) |
-| 8064–8069 | Current L1, L2, L3 | sensor | read-only | with a meter (8112) |
-| 8064–8069 | Active phases | sensor, derived | read-only | phases carrying at least 1 A |
+| 8064–8069 | Current L1, L2, L3 | sensor | read-only | with a meter (8112) that has individual phases (8057 bit 0) |
+| 8064–8069 | Active phases | sensor, derived | read-only | phases carrying at least 1 A; as the currents |
 | 8080 | Default cable current override | config, disabled | **flash** | applied after a reboot |
 | 8081 | Default charging current limit | config, disabled | **flash** | applied after a reboot |
 | 8082 | Default charging enabled | config, disabled | **flash** | applied after a reboot |
@@ -127,7 +127,8 @@ Modbus slave ID 1, port 4701; per cFos'
 
 Optional; slave IDs 2 and 3, ports 4702 and 4703; devices below the wallbox.
 
-- Power, total energy, currents L1–L3: read-only.
+- Power, total energy, currents L1–L3: read-only; the currents only with
+  individual phases (8057 bit 0).
 - Disabled by default: pulse counter, time between pulses (read-only); pulses
   per kWh, nominal voltages (**flash**); reset energy and reset pulses buttons
   (**flash**).
