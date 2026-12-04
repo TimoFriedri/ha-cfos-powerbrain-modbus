@@ -20,8 +20,8 @@ dev = [
 ]
 
 [tool.uv]
-# The uv version for development and CI; setup-uv installs this one.
-required-version = "==0.13.4"
+# The uv versions for development and CI; setup-uv installs the newest of them.
+required-version = ">=0.13.4,<0.14"
 package = false
 
 [tool.pytest.ini_options]
