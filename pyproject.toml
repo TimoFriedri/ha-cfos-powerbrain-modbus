@@ -36,7 +36,7 @@ pythonpath = ["."]
 source = ["custom_components/cfos_powerbrain"]
 
 [tool.ruff]
-target-version = "py313"
+target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "D", "SIM", "RUF"]
