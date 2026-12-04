@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from modbus_connection import ModbusTcpParams, ModbusUnit
+from yarl import URL
 
 from homeassistant.components.modbus import async_get_unit
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SCAN_INTERVAL, Platform
@@ -92,7 +93,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CfosConfigEntry) -> None
         name=entry.title,
         serial_number=serial,
         sw_version=identity.firmware_version,
-        configuration_url=f"http://{entry.data[CONF_HOST]}",
+        configuration_url=_configuration_url(entry),
     )
     runtime_data = CfosRuntimeData(
         wallbox=CfosUnitData(
@@ -200,10 +201,15 @@ async def _async_setup_charging_manager(
             translation_key="charging_manager",
             serial_number=manager.serial_number,
             sw_version=manager.firmware_version,
-            configuration_url=f"http://{entry.data[CONF_HOST]}",
+            configuration_url=_configuration_url(entry),
         ),
         unique_id_prefix=f"{serial}_charging_manager",
     )
+
+
+def _configuration_url(entry: CfosConfigEntry) -> str:
+    """The web interface on the wallbox's host; an IPv6 address in brackets."""
+    return str(URL.build(scheme="http", host=entry.data[CONF_HOST]))
 
 
 @callback
