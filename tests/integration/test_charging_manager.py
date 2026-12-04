@@ -96,6 +96,7 @@ async def test_enable_in_options(
     assert manager.name == "cFos Charging Manager"
     assert manager.model == "Charging Manager"
     assert manager.sw_version == "2.1.4"
+    assert manager.serial_number == CM_SERIAL
     # Next to the charging point, not behind it.
     assert manager.via_device_id is None
     assert (

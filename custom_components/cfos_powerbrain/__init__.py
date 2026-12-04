@@ -198,6 +198,7 @@ async def _async_setup_charging_manager(
             manufacturer=MANUFACTURER,
             model=(common.model if common else None) or "Charging Manager",
             translation_key="charging_manager",
+            serial_number=manager.serial_number,
             sw_version=manager.firmware_version,
             configuration_url=f"http://{entry.data[CONF_HOST]}",
         ),
