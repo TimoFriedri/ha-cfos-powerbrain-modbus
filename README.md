@@ -99,16 +99,16 @@ Modbus slave ID 1, port 4701; per cFos'
 | 8062 | Power | sensor | read-only | with a meter (8112) |
 | 8064–8069 | Current L1, L2, L3 | sensor | read-only | with a meter (8112) that has individual phases (8057 bit 0) |
 | 8064–8069 | Active phases | sensor, derived | read-only | phases carrying at least 1 A; as the currents |
-| 8080 | Default cable current override | config, disabled | **flash** | applied after a reboot |
+| 8080 | Default cable current override | config, disabled | **flash** | 0 (off) or 6–32 A; applied after a reboot |
 | 8081 | Default charging current limit | config, disabled | **flash** | applied after a reboot |
 | 8082 | Default charging enabled | config, disabled | **flash** | applied after a reboot |
 | 8083 | Fail-safe timeout | config, disabled | **flash** | see [fail-safe](#modbus-fail-safe) |
-| 8085 | Fail-safe current | config, disabled | **flash** | see [fail-safe](#modbus-fail-safe) |
+| 8085 | Fail-safe current | config, disabled | **flash** | 0 (stops charging) or 6–32 A; see [fail-safe](#modbus-fail-safe) |
 | 8086 | Wake up vehicle | button | volatile | interrupts the control pilot for 5 s |
 | 8087 | Phase mode (1 / 3 phases) | select | volatile | if phase switching is allowed (8113 bit 8) |
 | 8088 | Relay 2 | switch | volatile | if a second relay is fitted (8113 bits 9–10) |
 | 8090 | Cable current rating | diagnostic | read-only | |
-| 8091 | Cable current override | config, disabled | volatile | |
+| 8091 | Cable current override | config, disabled | volatile | 0 (off) or 6–32 A, at most the cable's rating |
 | 8092 | Charging state | sensor (enum) | read-only | waiting, vehicle connected, charging, charging (ventilation), no power, error, DC sensor error |
 | 8092 | Vehicle connected, Charging, Problem | binary sensor, derived | read-only | from the charging state |
 | 8093 | Charging current limit | number | volatile | 6–32 A in 0.1 A steps |
@@ -153,11 +153,11 @@ firmware.
 | 40728 | 213 (6th), 28 | Wallbox power available | sensor | read-only | |
 | 40704–40709 | 213 (6th), 4–8 | Wallbox current available L1, L2, L3 | sensor, disabled | read-only | |
 | 40854 | 213 (7th), 28 | Fault power | sensor | read-only | |
-| 40954 | 60000, 2 | Maximum total current | config, disabled | **flash** | |
-| 40956 | 60000, 4 | Power reserve | config, disabled | **flash** | |
-| 40958 | 60000, 6 | Overdraw | config, disabled | **flash** | |
-| 40960 | 60000, 8 | Maximum wallbox current | config, disabled | **flash** | total of all wallboxes, per phase |
-| 40962 | 60000, 10 | Maximum phase imbalance | config, disabled | **flash** | |
+| 40954 | 60000, 2 | Maximum total current | config, disabled | **flash** | 0–250 A |
+| 40956 | 60000, 4 | Power reserve | config, disabled | **flash** | 0–250 A |
+| 40958 | 60000, 6 | Overdraw | config, disabled | **flash** | 0–250 A |
+| 40960 | 60000, 8 | Maximum wallbox current | config, disabled | **flash** | 0–250 A; total of all wallboxes, per phase |
+| 40962 | 60000, 10 | Maximum phase imbalance | config, disabled | **flash** | 0–250 A |
 | 40964 | 60000, 12 | Load management | config, disabled | **flash** | switch |
 | 40966 | 60000, 14 | Imbalance includes consumers | config, disabled | **flash** | switch |
 | 40968 | 60000, 16 | Total current limit | number | volatile | percent of the maximum total current |

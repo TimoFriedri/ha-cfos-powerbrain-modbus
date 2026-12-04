@@ -218,7 +218,10 @@ async def test_flash_settings_skip_unchanged_writes(
 async def test_rejected_value(hass: HomeAssistant, evse: MockModbusUnit) -> None:
     writes = record_writes(evse)
 
-    with pytest.raises(HomeAssistantError, match="does not accept"):
+    with pytest.raises(
+        HomeAssistantError,
+        match=r"does not accept this value: 3\.0 is neither 0 \(off\) nor within 6",
+    ):
         await hass.services.async_call(
             "number",
             SERVICE_SET_VALUE,

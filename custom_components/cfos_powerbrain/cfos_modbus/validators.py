@@ -48,8 +48,5 @@ def charging_current(value: float) -> float:
     return in_range(MIN_CHARGING_CURRENT, MAX_CHARGING_CURRENT)(value)
 
 
-def charging_current_or_off(value: float) -> float:
-    """Accept a charging current, or 0 to stop charging."""
-    if value == 0:
-        return value
-    return charging_current(value)
+charging_current_or_off = off_or_in_range(MIN_CHARGING_CURRENT, MAX_CHARGING_CURRENT)
+"""Accept a charging current, or 0 to stop charging."""
