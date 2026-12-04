@@ -110,6 +110,7 @@ WALLBOX_SENSORS: tuple[CfosSensorEntityDescription[Any], ...] = (
         component="status",
         device_class=SensorDeviceClass.CURRENT,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
         suggested_display_precision=1,
         value_fn=lambda status: status.cable_current,
@@ -162,6 +163,7 @@ WALLBOX_SENSORS: tuple[CfosSensorEntityDescription[Any], ...] = (
         key="restart_count",
         translation_key="restart_count",
         component="health",
+        state_class=SensorStateClass.TOTAL_INCREASING,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
         value_fn=lambda health: health.restart_count,
@@ -308,6 +310,7 @@ def _variable_sensors(
             translation_key="variable",
             translation_placeholders={"name": name},
             component="variables",
+            state_class=SensorStateClass.MEASUREMENT,
             value_fn=_variable_value(index),
         )
         sensors.append(CfosSensor(manager, description))

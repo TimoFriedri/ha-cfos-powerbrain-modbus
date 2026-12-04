@@ -58,6 +58,11 @@ async def test_states(hass: HomeAssistant) -> None:
         assert (current := hass.states.get(entity_id)) is not None, entity_id
         assert current.state == state, entity_id
 
+    # Kept in the long-term statistics.
+    cable = hass.states.get("sensor.cfos_power_brain_wallbox_cable_current_rating")
+    assert cable is not None
+    assert cable.attributes["state_class"] == "measurement"
+
     # Settings that go to flash are hidden until enabled.
     assert hass.states.get("number.cfos_power_brain_wallbox_fail_safe_current") is None
     assert hass.states.get("sensor.cfos_power_brain_wallbox_last_rfid") is None

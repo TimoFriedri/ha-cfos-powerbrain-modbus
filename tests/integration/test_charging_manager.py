@@ -336,6 +336,9 @@ async def test_set_variable(
         hass.states.get("sensor.cfos_charging_manager_variable_night_rate").state
         == "0.25"
     )
+    variable = hass.states.get("sensor.cfos_charging_manager_variable_night_rate")
+    assert variable is not None
+    assert variable.attributes["state_class"] == "measurement"
 
     with pytest.raises(ServiceValidationError, match="pv_mode, night_rate"):
         await hass.services.async_call(
