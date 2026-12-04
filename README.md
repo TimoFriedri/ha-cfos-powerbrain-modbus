@@ -376,6 +376,8 @@ Conventions, CI and the quality scale target: [AGENTS.md](AGENTS.md).
 "cFos", "Power Brain" and the cFos eMobility logo are trademarks of cFos
 Software GmbH; the logo identifies the product, as for the HTTP API
 integration in Home Assistant's [brands repository](https://github.com/home-assistant/brands).
+The MIT licence of this repository does not cover the logo files in
+`custom_components/cfos_powerbrain/brand/`.
 Writing to a wallbox controls real hardware; use at your own risk.
 
 [ci]: https://github.com/TimoFriedri/ha-cfos-powerbrain-modbus/actions/workflows/ci.yml
