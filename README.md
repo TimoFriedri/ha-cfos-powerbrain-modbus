@@ -212,7 +212,7 @@ users cannot call it.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `name` | yes | Variable name, exactly as in the Charging Manager. An unknown name is rejected with the list of its variables. |
+| `name` | yes | Variable name, exactly as in the Charging Manager, case included; of two variables with the same name, the first one is set. An unknown name is rejected with the list of its variables. |
 | `value` | yes | The number to set. |
 | `config_entry_id` | no | The wallbox entry, when more than one is set up. |
 
