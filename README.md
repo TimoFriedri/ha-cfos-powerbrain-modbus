@@ -71,8 +71,8 @@ Manager** (load management, solar surplus charging, charging rules).
 
 ### Charging Manager setup
 
-1. In the Charging Manager configuration, under **SunSpec address settings**,
-   set a TCP port (502 on the cFos Power Brain Wallbox) and a Modbus ID. This
+1. In the Charging Manager configuration, section **Modbus/SunSpec Server**,
+   under **Address settings**, set a TCP port (502 on the cFos Power Brain Wallbox) and a Modbus ID. This
    switches its SunSpec server on.
 2. Switch on **Charging Manager** in the setup or the options, with the same
    port and Modbus ID.
@@ -150,20 +150,20 @@ firmware.
 
 | Register | Model, offset | Entity | Type | Writes | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 40098 | 213 (1st), 28 | Grid power | sensor | read-only | grid consumption |
+| 40098 | 213 (1st), 28 | Grid demand | sensor | read-only | |
 | 40074–40079 | 213 (1st), 4–8 | Grid current L1, L2, L3 | sensor, disabled | read-only | |
 | 40130, 40138 | 213 (1st), 60, 68 | Grid energy exported, imported | sensor, disabled | read-only | |
-| 40224 | 213 (2nd), 28 | Consumers power | sensor | read-only | total of the consumers |
-| 40350 | 213 (3rd), 28 | Generators power | sensor | read-only | total of the generators |
+| 40224 | 213 (2nd), 28 | Total consumers | sensor | read-only | |
+| 40350 | 213 (3rd), 28 | Total producers | sensor | read-only | |
 | 40476 | 213 (4th), 28 | PV surplus | sensor | read-only | |
-| 40602 | 213 (5th), 28 | Wallbox power used | sensor | read-only | |
-| 40728 | 213 (6th), 28 | Wallbox power available | sensor | read-only | |
-| 40704–40709 | 213 (6th), 4–8 | Wallbox current available L1, L2, L3 | sensor, disabled | read-only | |
-| 40854 | 213 (7th), 28 | Fault power | sensor | read-only | |
+| 40602 | 213 (5th), 28 | Used wallbox power | sensor | read-only | |
+| 40728 | 213 (6th), 28 | Available wallbox power | sensor | read-only | |
+| 40704–40709 | 213 (6th), 4–8 | Available wallbox current L1, L2, L3 | sensor, disabled | read-only | |
+| 40854 | 213 (7th), 28 | Error power | sensor | read-only | |
 | 40954 | 60000, 2 | Maximum total current | config, disabled | **flash** | 0–250 A |
-| 40956 | 60000, 4 | Power reserve | config, disabled | **flash** | 0–250 A |
-| 40958 | 60000, 6 | Overdraw | config, disabled | **flash** | 0–250 A |
-| 40960 | 60000, 8 | Maximum wallbox current | config, disabled | **flash** | 0–250 A; total of all wallboxes, per phase |
+| 40956 | 60000, 4 | Reserve current | config, disabled | **flash** | 0–250 A |
+| 40958 | 60000, 6 | Overdraft | config, disabled | **flash** | 0–250 A |
+| 40960 | 60000, 8 | Maximum total wallbox current | config, disabled | **flash** | 0–250 A; per phase |
 | 40962 | 60000, 10 | Maximum phase imbalance | config, disabled | **flash** | 0–250 A |
 | 40964 | 60000, 12 | Load management | config, disabled | **flash** | switch |
 | 40966 | 60000, 14 | Imbalance includes consumers | config, disabled | **flash** | switch |
@@ -318,7 +318,7 @@ automation:
 | Session energy, used phases | ✅ derived |
 | Charging Manager variables (`set_variable`) | ✅ action |
 | Charging Manager parameters (`set_params`) | ✅ model 60000 |
-| Grid, consumer, generator, PV surplus and wallbox power | ✅ |
+| Grid demand, consumers, producers, PV surplus and wallbox power | ✅ |
 | Charging rules, user rules switch | ❌ no Modbus counterpart; flags can feed rules |
 | RFID/PIN entry, HTTP input meters (`set_meter`), pause reason and time | ❌ no Modbus counterpart |
 | Other devices of the Charging Manager | ❌ not yet (Modbus ID + 1) |

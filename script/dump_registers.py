@@ -16,8 +16,8 @@ start the script with ``python`` instead of ``uv run``.
 
 Run it from a checkout of this repository: it imports the device library from
 ``custom_components/cfos_powerbrain``. The cFos Charging Manager is read
-through its SunSpec server, which has to be switched on under "SunSpec address
-settings" in its configuration.
+through its SunSpec server, which has to be switched on under "Address
+settings" in the "Modbus/SunSpec Server" section of its configuration.
 
 Attach the output to an issue when a value looks wrong. Serial numbers and the
 last RFID tag are redacted: an RFID tag's ID is enough to copy the card.

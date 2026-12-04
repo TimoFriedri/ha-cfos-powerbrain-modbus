@@ -2,8 +2,8 @@
 
 The cFos Charging Manager built into the cFos Power Brain Wallbox and
 Controller is reached separately from the controller's own units. Once its
-SunSpec server is switched on under "SunSpec address settings" in the Charging
-Manager configuration, it answers on the TCP port and Modbus ID set there. Its
+SunSpec server is switched on under "Address settings" in the "Modbus/SunSpec
+Server" section of the Charging Manager configuration, it answers on the TCP port and Modbus ID set there. Its
 values sit in SunSpec models from register 40000 on: the common model, seven
 meter models, then the custom models 60000 (parameters), 60001 (flags) and
 60002 (variables). cFos may add values to the models, so the addresses are
@@ -51,9 +51,9 @@ METERS: Final = (
     "wallbox_available",
     "fault",
 )
-"""The meter models after the common model, in chain order: grid consumption,
-total consumers, total generators, PV surplus, utilised wallbox power,
-available wallbox power and fault power."""
+"""The meter models after the common model, in chain order: in cFos' terms grid
+demand, total consumers, total producers, PV surplus, used wallbox power,
+available wallbox power and error power. The keys are part of unique IDs."""
 
 _MAX_CURRENT: Final = 1000.0
 """Highest current accepted for a Charging Manager parameter, in A."""
@@ -296,8 +296,9 @@ class CfosChargingManager(CfosDevice):
             models = await scan(unit, SUNSPEC_BASE_ADDRESS)
         except SunSpecError as err:
             raise UnsupportedDeviceError(
-                "No SunSpec server answers; switch it on under 'SunSpec address "
-                "settings' in the Charging Manager configuration"
+                "No SunSpec server answers; switch it on under 'Address settings' "
+                "in the 'Modbus/SunSpec Server' section of the Charging Manager "
+                "configuration"
             ) from err
         if (common := models.first(COMMON_MODEL)) is None:
             raise UnsupportedDeviceError("The SunSpec server has no common model")

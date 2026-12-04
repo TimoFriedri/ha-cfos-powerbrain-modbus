@@ -100,7 +100,7 @@ async def test_enable_in_options(
     # Next to the charging point, not behind it.
     assert manager.via_device_id is None
     assert (
-        float(hass.states.get("sensor.cfos_charging_manager_grid_power").state) == 2500
+        float(hass.states.get("sensor.cfos_charging_manager_grid_demand").state) == 2500
     )
 
 
@@ -126,7 +126,7 @@ async def test_enable_during_setup(
         (DOMAIN, f"{SERIAL}_charging_manager"), entry.entry_id
     )
     assert (
-        float(hass.states.get("sensor.cfos_charging_manager_grid_power").state) == 2500
+        float(hass.states.get("sensor.cfos_charging_manager_grid_demand").state) == 2500
     )
 
 
@@ -222,13 +222,13 @@ async def test_enable_in_options_recovers_from_error(
 @pytest.mark.usefixtures("init_with_manager")
 async def test_states(hass: HomeAssistant) -> None:
     expected = {
-        "sensor.cfos_charging_manager_grid_power": 2500,
-        "sensor.cfos_charging_manager_consumers_power": 9800,
-        "sensor.cfos_charging_manager_generators_power": 7300,
+        "sensor.cfos_charging_manager_grid_demand": 2500,
+        "sensor.cfos_charging_manager_total_consumers": 9800,
+        "sensor.cfos_charging_manager_total_producers": 7300,
         "sensor.cfos_charging_manager_pv_surplus": 0,
-        "sensor.cfos_charging_manager_wallbox_power_used": 7360,
-        "sensor.cfos_charging_manager_wallbox_power_available": 11040,
-        "sensor.cfos_charging_manager_fault_power": 0,
+        "sensor.cfos_charging_manager_used_wallbox_power": 7360,
+        "sensor.cfos_charging_manager_available_wallbox_power": 11040,
+        "sensor.cfos_charging_manager_error_power": 0,
         "sensor.cfos_charging_manager_variable_pv_mode": 1,
         "sensor.cfos_charging_manager_variable_night_rate": 2,
         "number.cfos_charging_manager_total_current_limit": 100,
@@ -250,7 +250,7 @@ async def test_hidden_entities(hass: HomeAssistant) -> None:
         "switch.cfos_charging_manager_load_management": STATE_ON,
         "switch.cfos_charging_manager_imbalance_includes_consumers": STATE_OFF,
         "number.cfos_charging_manager_maximum_total_current": "63.0",
-        "number.cfos_charging_manager_maximum_wallbox_current": "32.0",
+        "number.cfos_charging_manager_maximum_total_wallbox_current": "32.0",
         "sensor.cfos_charging_manager_grid_energy_imported": "250.0",
     }
     for entity_id, state in expected.items():
@@ -441,7 +441,7 @@ async def test_server_off_at_startup(
 
     assert config_entry.state is ConfigEntryState.LOADED
     assert hass.states.get("sensor.cfos_power_brain_wallbox_power").state == "7360"
-    assert hass.states.get("sensor.cfos_charging_manager_grid_power") is None
+    assert hass.states.get("sensor.cfos_charging_manager_grid_demand") is None
 
     undo()
     await poll(hass, freezer)
@@ -449,7 +449,7 @@ async def test_server_off_at_startup(
 
     assert config_entry.state is ConfigEntryState.LOADED
     assert (
-        float(hass.states.get("sensor.cfos_charging_manager_grid_power").state) == 2500
+        float(hass.states.get("sensor.cfos_charging_manager_grid_demand").state) == 2500
     )
 
 
@@ -474,7 +474,7 @@ async def test_models_moved_sets_up_again(
 
     # Set up again, the scan found the models at their new addresses.
     assert (
-        float(hass.states.get("sensor.cfos_charging_manager_grid_power").state) == 2500
+        float(hass.states.get("sensor.cfos_charging_manager_grid_demand").state) == 2500
     )
 
 
@@ -488,7 +488,7 @@ async def test_unavailable_while_unreachable(
     await poll(hass, freezer)
 
     assert (
-        hass.states.get("sensor.cfos_charging_manager_grid_power").state
+        hass.states.get("sensor.cfos_charging_manager_grid_demand").state
         == STATE_UNAVAILABLE
     )
     assert hass.states.get("sensor.cfos_power_brain_wallbox_power").state == "7360"

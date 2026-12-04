@@ -8,7 +8,7 @@
     "error": {
       "cannot_connect": "Failed to connect: {error}",
       "charging_manager_cannot_connect": "Failed to connect to the Charging Manager: {error}",
-      "charging_manager_not_found": "The Charging Manager's SunSpec server does not answer at this port and Modbus ID. Switch it on under \"SunSpec address settings\" in the Charging Manager configuration.",
+      "charging_manager_not_found": "The Charging Manager's SunSpec server does not answer at this port and Modbus ID. Switch it on under \"Address settings\" in the \"Modbus/SunSpec Server\" section of the Charging Manager configuration.",
       "not_cfos": "The device answered, but it is not a cFos Power Brain Wallbox or Controller.",
       "unknown": "Unexpected error, see the log."
     },
@@ -37,9 +37,9 @@
           "unit_id": "Modbus slave ID"
         },
         "data_description": {
-          "charging_manager": "Adds the built-in cFos Charging Manager as its own device, read and controlled through its SunSpec Modbus server. Switch the server on first under \"SunSpec address settings\" in the Charging Manager configuration. You can also switch it on later in the options.",
-          "charging_manager_port": "TCP port set under \"SunSpec address settings\" (502 on the cFos Power Brain Wallbox).",
-          "charging_manager_unit_id": "Modbus ID set under \"SunSpec address settings\".",
+          "charging_manager": "Adds the built-in cFos Charging Manager as its own device, read and controlled through its SunSpec Modbus server. Switch the server on first under \"Address settings\" in the \"Modbus/SunSpec Server\" section of the Charging Manager configuration. You can also switch it on later in the options.",
+          "charging_manager_port": "TCP port set under \"Address settings\" in the \"Modbus/SunSpec Server\" section (502 on the cFos Power Brain Wallbox).",
+          "charging_manager_unit_id": "Modbus ID set under \"Address settings\" in the \"Modbus/SunSpec Server\" section.",
           "host": "IP address or host name of the wallbox.",
           "port": "Modbus TCP port of the charging station (4701 by default).",
           "scan_interval": "Seconds between two reads of the live values (1–30). Every read also keeps the wallbox's Modbus fail-safe from triggering.",
@@ -106,16 +106,16 @@
         "name": "Total current limit"
       },
       "max_wallbox_current": {
-        "name": "Maximum wallbox current"
+        "name": "Maximum total wallbox current"
       },
       "nominal_voltage": {
         "name": "Nominal voltage {phase}"
       },
       "overdraw": {
-        "name": "Overdraw"
+        "name": "Overdraft"
       },
       "power_reserve": {
-        "name": "Power reserve"
+        "name": "Reserve current"
       },
       "pulses_per_kwh": {
         "name": "Pulses per kWh"
@@ -153,16 +153,16 @@
         "name": "Signaled charging current"
       },
       "consumers_power": {
-        "name": "Consumers power"
+        "name": "Total consumers"
       },
       "controller_temperature": {
         "name": "Controller temperature"
       },
       "fault_power": {
-        "name": "Fault power"
+        "name": "Error power"
       },
       "generators_power": {
-        "name": "Generators power"
+        "name": "Total producers"
       },
       "grid_current": {
         "name": "Grid current {phase}"
@@ -174,7 +174,7 @@
         "name": "Grid energy imported"
       },
       "grid_power": {
-        "name": "Grid power"
+        "name": "Grid demand"
       },
       "last_rfid": {
         "name": "Last RFID"
@@ -204,13 +204,13 @@
         "name": "Variable {name}"
       },
       "wallbox_available_current": {
-        "name": "Wallbox current available {phase}"
+        "name": "Available wallbox current {phase}"
       },
       "wallbox_available_power": {
-        "name": "Wallbox power available"
+        "name": "Available wallbox power"
       },
       "wallbox_used_power": {
-        "name": "Wallbox power used"
+        "name": "Used wallbox power"
       }
     },
     "switch": {
@@ -272,7 +272,7 @@
   "options": {
     "error": {
       "charging_manager_cannot_connect": "Failed to connect to the Charging Manager: {error}",
-      "charging_manager_not_found": "The Charging Manager's SunSpec server does not answer at this port and Modbus ID. Switch it on under \"SunSpec address settings\" in the Charging Manager configuration.",
+      "charging_manager_not_found": "The Charging Manager's SunSpec server does not answer at this port and Modbus ID. Switch it on under \"Address settings\" in the \"Modbus/SunSpec Server\" section of the Charging Manager configuration.",
       "unknown": "Unexpected error, see the log."
     },
     "step": {
@@ -285,9 +285,9 @@
           "scan_interval": "Polling interval"
         },
         "data_description": {
-          "charging_manager": "Adds the built-in cFos Charging Manager as its own device, read and controlled through its SunSpec Modbus server. Switch the server on first under \"SunSpec address settings\" in the Charging Manager configuration.",
-          "charging_manager_port": "TCP port set under \"SunSpec address settings\" (502 on the cFos Power Brain Wallbox).",
-          "charging_manager_unit_id": "Modbus ID set under \"SunSpec address settings\".",
+          "charging_manager": "Adds the built-in cFos Charging Manager as its own device, read and controlled through its SunSpec Modbus server. Switch the server on first under \"Address settings\" in the \"Modbus/SunSpec Server\" section of the Charging Manager configuration.",
+          "charging_manager_port": "TCP port set under \"Address settings\" in the \"Modbus/SunSpec Server\" section (502 on the cFos Power Brain Wallbox).",
+          "charging_manager_unit_id": "Modbus ID set under \"Address settings\" in the \"Modbus/SunSpec Server\" section.",
           "s0_meters": "S0 meter inputs of the controller to add as devices. They are reached on the same host at TCP port 4702 (slave ID 2) and 4703 (slave ID 3).",
           "scan_interval": "Seconds between two reads of the live values (1–30). Every read also keeps the wallbox's Modbus fail-safe from triggering."
         }
