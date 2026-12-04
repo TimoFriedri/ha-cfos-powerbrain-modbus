@@ -49,8 +49,9 @@ class CfosCoordinator(DataUpdateCoordinator[UpdateReport]):
     ) -> None:
         """Initialize the coordinator.
 
-        An ``optional`` device, like the Charging Manager, leaves its entities
-        unavailable when it cannot be used instead of failing the entry.
+        An ``optional`` device, like an S0 meter or the Charging Manager, leaves
+        its entities unavailable when it cannot be used instead of failing the
+        entry.
         """
         super().__init__(
             hass,
@@ -72,8 +73,8 @@ class CfosCoordinator(DataUpdateCoordinator[UpdateReport]):
             if self._optional:
                 raise UpdateFailed(
                     translation_domain=DOMAIN,
-                    translation_key="charging_manager_unavailable",
-                    translation_placeholders={"error": str(err)},
+                    translation_key="unit_unavailable",
+                    translation_placeholders={"name": self.name, "error": str(err)},
                 ) from err
             raise ConfigEntryError(
                 translation_domain=DOMAIN, translation_key="unsupported_device"

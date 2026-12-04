@@ -134,7 +134,7 @@ async def _async_setup_s0_meter(
         _async_get_unit(hass, entry, S0_METER_PORTS[number], S0_METER_UNIT_IDS[number])
     )
     readings, settings = _coordinators(
-        hass, entry, meter, interval, f"{entry.title} S0 meter {number}"
+        hass, entry, meter, interval, f"{entry.title} S0 meter {number}", optional=True
     )
     # Optional: its entities go unavailable while it does not answer instead
     # of holding up the wallbox.

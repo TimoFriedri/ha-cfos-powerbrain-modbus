@@ -238,9 +238,6 @@
     "charging_manager_not_enabled": {
       "message": "Der Charging Manager ist für {title} nicht aktiviert. In den Optionen der Integration aktivieren."
     },
-    "charging_manager_unavailable": {
-      "message": "Der Charging Manager kann nicht gelesen werden: {error}"
-    },
     "communication_error": {
       "message": "Fehler bei der Kommunikation mit der Wallbox: {error}"
     },
@@ -255,6 +252,9 @@
     },
     "other_wallbox": {
       "message": "Unter dieser Adresse antwortet ein anderer cFos-Controller: Seriennummer {found} statt {expected}. Mit „Neu konfigurieren“ die Adresse dieser Wallbox einstellen."
+    },
+    "unit_unavailable": {
+      "message": "{name} kann nicht gelesen werden: {error}"
     },
     "unknown_variable": {
       "message": "Der Charging Manager hat keine Variable „{name}“. Seine Variablen: {names}."
