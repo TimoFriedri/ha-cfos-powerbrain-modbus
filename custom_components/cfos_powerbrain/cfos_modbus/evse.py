@@ -81,7 +81,7 @@ class EvseStatus(Component):
     """The last RFID tag seen, as a hex string."""
 
     detected_rfids = integer(8111, signed=False)
-    """Number of RFID inputs."""
+    """Number of RFID entries."""
 
     has_meter = boolean(8112)
     """Whether a meter is attached, which makes ``EvseMeter`` readable."""
