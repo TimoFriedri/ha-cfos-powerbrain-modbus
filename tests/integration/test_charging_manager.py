@@ -382,6 +382,27 @@ async def test_set_variable_write_fails(
         )
 
 
+async def test_set_variable_before_the_server_answers(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    manager_unit: MockModbusUnit,
+) -> None:
+    """Not "no such variable" while the Charging Manager has not answered."""
+    manager_unit.fail_requests(ModbusConnectionError("refused"))
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(config_entry, options=MANAGER_OPTIONS)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    with pytest.raises(HomeAssistantError, match="has not answered yet"):
+        await hass.services.async_call(
+            DOMAIN,
+            "set_charging_manager_variable",
+            {"name": "pv_mode", "value": 1},
+            blocking=True,
+        )
+
+
 @pytest.mark.usefixtures("init_integration")
 async def test_set_variable_without_charging_manager(hass: HomeAssistant) -> None:
     with pytest.raises(ServiceValidationError, match="not enabled"):

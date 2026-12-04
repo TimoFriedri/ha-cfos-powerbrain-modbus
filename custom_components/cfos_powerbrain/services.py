@@ -50,6 +50,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 translation_key="charging_manager_not_enabled",
                 translation_placeholders={"title": entry.title},
             )
+        if manager.device.models is None:  # its server has not answered yet
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="charging_manager_not_answered",
+                translation_placeholders={"title": entry.title},
+            )
         name = call.data[ATTR_NAME]
         try:
             await manager.device.async_set_variable(name, call.data[ATTR_VALUE])

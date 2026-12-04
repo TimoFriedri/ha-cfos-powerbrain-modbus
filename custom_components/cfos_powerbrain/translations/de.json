@@ -235,6 +235,9 @@
     }
   },
   "exceptions": {
+    "charging_manager_not_answered": {
+      "message": "Der Charging Manager von {title} hat noch nicht geantwortet. Prüfen, ob sein SunSpec-Server eingeschaltet ist."
+    },
     "charging_manager_not_enabled": {
       "message": "Der Charging Manager ist für {title} nicht aktiviert. In den Optionen der Integration aktivieren."
     },
