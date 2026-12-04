@@ -219,7 +219,8 @@ class CfosPowerBrainConfigFlow(ConfigFlow, domain=DOMAIN):
             )
             if serial is not None:
                 await self.async_set_unique_id(serial)
-                self._abort_if_unique_id_configured(updates=data)
+                # A new address for it is Reconfigure's job, not a side effect.
+                self._abort_if_unique_id_configured()
                 await _async_check_charging_manager(
                     self.hass, data[CONF_HOST], options, errors, placeholders
                 )

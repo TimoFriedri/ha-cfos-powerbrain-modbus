@@ -140,11 +140,14 @@ async def test_user_flow_already_configured(
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
+    # The same wallbox under another address.
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], ENTRY_DATA
+        result["flow_id"], {**ENTRY_DATA, CONF_HOST: "192.168.1.51"}
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+    # The existing entry is left as it was.
+    assert config_entry.data == ENTRY_DATA
 
 
 async def test_reconfigure_flow(
