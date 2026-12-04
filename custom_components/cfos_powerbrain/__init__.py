@@ -9,6 +9,7 @@ from modbus_connection import ModbusTcpParams, ModbusUnit
 from homeassistant.components.modbus import async_get_unit
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SCAN_INTERVAL, Platform
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.device_registry import ChildDeviceInfo, DeviceInfo
 from homeassistant.helpers.typing import ConfigType
@@ -70,6 +71,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: CfosConfigEntry) -> None
     # settings are not needed for that; their entities go unavailable while
     # the settings block does not answer instead of holding up the rest.
     await readings.async_config_entry_first_refresh()
+    if wallbox.serial_number != serial:
+        # Another controller answers at the address, e.g. after two wallboxes
+        # swapped their DHCP leases: never control it as this one.
+        raise ConfigEntryError(
+            translation_domain=DOMAIN,
+            translation_key="other_wallbox",
+            translation_placeholders={
+                "found": wallbox.serial_number or "-",
+                "expected": serial,
+            },
+        )
     await settings.async_refresh()
 
     identity = wallbox.identity

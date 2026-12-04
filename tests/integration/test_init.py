@@ -21,7 +21,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from custom_components.cfos_powerbrain.const import CONF_S0_METERS, DOMAIN
 from tests.integration.conftest import ENTRY_DATA, ReopenableMockConnection, poll
-from tests.registers import SERIAL
+from tests.registers import SERIAL, ascii_words
 
 
 async def test_setup_and_unload(
@@ -75,6 +75,23 @@ async def test_setup_fails_for_other_vendor(
     await hass.async_block_till_done()
 
     assert config_entry.state is ConfigEntryState.SETUP_ERROR
+
+
+async def test_setup_fails_for_another_wallbox(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_modbus: dict[int, MockModbusConnection],
+) -> None:
+    """Another controller at the address, e.g. after a DHCP swap, is not used."""
+    mock_modbus[4701].for_unit(1).holding[8008] = ascii_words("PB2X999999", 8)
+    config_entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert "PB2X999999" in str(config_entry.reason)
+    assert hass.states.get("sensor.cfos_power_brain_wallbox_power") is None
 
 
 async def test_refused_settings_block_does_not_block_setup(

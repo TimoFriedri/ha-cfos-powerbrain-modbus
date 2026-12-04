@@ -253,6 +253,9 @@
     "no_component_answered": {
       "message": "Die Wallbox hat auf keine Registerabfrage geantwortet."
     },
+    "other_wallbox": {
+      "message": "Unter dieser Adresse antwortet ein anderer cFos-Controller: Seriennummer {found} statt {expected}. Mit „Neu konfigurieren“ die Adresse dieser Wallbox einstellen."
+    },
     "unknown_variable": {
       "message": "Der Charging Manager hat keine Variable „{name}“. Seine Variablen: {names}."
     },
