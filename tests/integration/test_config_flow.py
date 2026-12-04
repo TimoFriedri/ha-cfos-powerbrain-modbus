@@ -157,7 +157,8 @@ async def test_reconfigure_flow(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "reconfigure"
 
-    new_data = {**ENTRY_DATA, CONF_HOST: "192.168.1.51"}
+    # Blanks around the host, e.g. from copying it, are dropped.
+    new_data = {**ENTRY_DATA, CONF_HOST: " 192.168.1.51 "}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], new_data)
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
