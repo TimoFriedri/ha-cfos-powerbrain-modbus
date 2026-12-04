@@ -20,7 +20,9 @@ FULLY_COVERED = {"custom_components/cfos_powerbrain/config_flow.py"}
 def main(report: Path) -> int:
     """Print every module below its threshold; return the exit code."""
     files = json.loads(report.read_text())["files"]
-    failures = []
+    failures = [
+        f"{name}: not in the report" for name in sorted(FULLY_COVERED - files.keys())
+    ]
     for name, data in sorted(files.items()):
         covered = data["summary"]["percent_covered"]
         if name in FULLY_COVERED:

@@ -9,6 +9,7 @@ from unittest.mock import patch
 from freezegun.api import FrozenDateTimeFactory
 from modbus_connection import ModbusConnectionError
 from modbus_connection.mock import MockModbusConnection, MockModbusUnit
+import probatio
 import pytest
 from pytest_homeassistant.common import (
     MockConfigEntry,
@@ -95,10 +96,11 @@ async def test_enable_in_options(
     assert manager.name == "cFos Charging Manager"
     assert manager.model == "Charging Manager"
     assert manager.sw_version == "2.1.4"
+    assert manager.serial_number == CM_SERIAL
     # Next to the charging point, not behind it.
     assert manager.via_device_id is None
     assert (
-        float(hass.states.get("sensor.cfos_charging_manager_grid_power").state) == 2500
+        float(hass.states.get("sensor.cfos_charging_manager_grid_demand").state) == 2500
     )
 
 
@@ -124,7 +126,7 @@ async def test_enable_during_setup(
         (DOMAIN, f"{SERIAL}_charging_manager"), entry.entry_id
     )
     assert (
-        float(hass.states.get("sensor.cfos_charging_manager_grid_power").state) == 2500
+        float(hass.states.get("sensor.cfos_charging_manager_grid_demand").state) == 2500
     )
 
 
@@ -220,13 +222,13 @@ async def test_enable_in_options_recovers_from_error(
 @pytest.mark.usefixtures("init_with_manager")
 async def test_states(hass: HomeAssistant) -> None:
     expected = {
-        "sensor.cfos_charging_manager_grid_power": 2500,
-        "sensor.cfos_charging_manager_consumers_power": 9800,
-        "sensor.cfos_charging_manager_generators_power": 7300,
+        "sensor.cfos_charging_manager_grid_demand": 2500,
+        "sensor.cfos_charging_manager_total_consumers": 9800,
+        "sensor.cfos_charging_manager_total_producers": 7300,
         "sensor.cfos_charging_manager_pv_surplus": 0,
-        "sensor.cfos_charging_manager_wallbox_power_used": 7360,
-        "sensor.cfos_charging_manager_wallbox_power_available": 11040,
-        "sensor.cfos_charging_manager_fault_power": 0,
+        "sensor.cfos_charging_manager_used_wallbox_power": 7360,
+        "sensor.cfos_charging_manager_available_wallbox_power": 11040,
+        "sensor.cfos_charging_manager_error_power": 0,
         "sensor.cfos_charging_manager_variable_pv_mode": 1,
         "sensor.cfos_charging_manager_variable_night_rate": 2,
         "number.cfos_charging_manager_total_current_limit": 100,
@@ -248,7 +250,7 @@ async def test_hidden_entities(hass: HomeAssistant) -> None:
         "switch.cfos_charging_manager_load_management": STATE_ON,
         "switch.cfos_charging_manager_imbalance_includes_consumers": STATE_OFF,
         "number.cfos_charging_manager_maximum_total_current": "63.0",
-        "number.cfos_charging_manager_maximum_wallbox_current": "32.0",
+        "number.cfos_charging_manager_maximum_total_wallbox_current": "32.0",
         "sensor.cfos_charging_manager_grid_energy_imported": "250.0",
     }
     for entity_id, state in expected.items():
@@ -334,6 +336,9 @@ async def test_set_variable(
         hass.states.get("sensor.cfos_charging_manager_variable_night_rate").state
         == "0.25"
     )
+    variable = hass.states.get("sensor.cfos_charging_manager_variable_night_rate")
+    assert variable is not None
+    assert variable.attributes["state_class"] == "measurement"
 
     with pytest.raises(ServiceValidationError, match="pv_mode, night_rate"):
         await hass.services.async_call(
@@ -342,6 +347,24 @@ async def test_set_variable(
             {"config_entry_id": init_with_manager.entry_id, "name": "x", "value": 1},
             blocking=True,
         )
+
+
+@pytest.mark.usefixtures("init_with_manager")
+@pytest.mark.parametrize("value", [float("nan"), "nan", float("inf"), 1e30])
+async def test_set_variable_rejects_values_out_of_range(
+    hass: HomeAssistant, manager_unit: MockModbusUnit, value: float | str
+) -> None:
+    """NaN, infinity and huge numbers never reach the Charging Manager's formulas."""
+    writes = record_writes(manager_unit)
+
+    with pytest.raises(probatio.Invalid):
+        await hass.services.async_call(
+            DOMAIN,
+            "set_charging_manager_variable",
+            {"name": "night_rate", "value": value},
+            blocking=True,
+        )
+    assert writes == []
 
 
 @pytest.mark.usefixtures("init_with_manager")
@@ -355,6 +378,27 @@ async def test_set_variable_write_fails(
             DOMAIN,
             "set_charging_manager_variable",
             {"name": "night_rate", "value": 0.25},
+            blocking=True,
+        )
+
+
+async def test_set_variable_before_the_server_answers(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    manager_unit: MockModbusUnit,
+) -> None:
+    """Not "no such variable" while the Charging Manager has not answered."""
+    manager_unit.fail_requests(ModbusConnectionError("refused"))
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(config_entry, options=MANAGER_OPTIONS)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    with pytest.raises(HomeAssistantError, match="has not answered yet"):
+        await hass.services.async_call(
+            DOMAIN,
+            "set_charging_manager_variable",
+            {"name": "pv_mode", "value": 1},
             blocking=True,
         )
 
@@ -397,7 +441,7 @@ async def test_server_off_at_startup(
 
     assert config_entry.state is ConfigEntryState.LOADED
     assert hass.states.get("sensor.cfos_power_brain_wallbox_power").state == "7360"
-    assert hass.states.get("sensor.cfos_charging_manager_grid_power") is None
+    assert hass.states.get("sensor.cfos_charging_manager_grid_demand") is None
 
     undo()
     await poll(hass, freezer)
@@ -405,7 +449,7 @@ async def test_server_off_at_startup(
 
     assert config_entry.state is ConfigEntryState.LOADED
     assert (
-        float(hass.states.get("sensor.cfos_charging_manager_grid_power").state) == 2500
+        float(hass.states.get("sensor.cfos_charging_manager_grid_demand").state) == 2500
     )
 
 
@@ -430,7 +474,7 @@ async def test_models_moved_sets_up_again(
 
     # Set up again, the scan found the models at their new addresses.
     assert (
-        float(hass.states.get("sensor.cfos_charging_manager_grid_power").state) == 2500
+        float(hass.states.get("sensor.cfos_charging_manager_grid_demand").state) == 2500
     )
 
 
@@ -444,7 +488,7 @@ async def test_unavailable_while_unreachable(
     await poll(hass, freezer)
 
     assert (
-        hass.states.get("sensor.cfos_charging_manager_grid_power").state
+        hass.states.get("sensor.cfos_charging_manager_grid_demand").state
         == STATE_UNAVAILABLE
     )
     assert hass.states.get("sensor.cfos_power_brain_wallbox_power").state == "7360"

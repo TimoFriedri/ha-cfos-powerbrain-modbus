@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any, override
+
 from modbus_connection.model import (
     Component,
     NumberField,
@@ -18,7 +20,12 @@ from modbus_connection.model import (
 )
 
 from .enums import ChargePilotState, PhaseRelay, S0Inputs, charge_pilot_state
-from .validators import charging_current, charging_current_or_off, in_range
+from .validators import (
+    charging_current,
+    charging_current_or_off,
+    fail_safe_duration,
+    in_range,
+)
 
 # Registers the map leaves undocumented sit between the blocks, so every
 # component names the ranges it may read instead of bridging gaps.
@@ -74,13 +81,25 @@ class EvseStatus(Component):
     """The last RFID tag seen, as a hex string."""
 
     detected_rfids = integer(8111, signed=False)
-    """Number of RFID inputs."""
+    """Number of RFID entries."""
 
     has_meter = boolean(8112)
     """Whether a meter is attached, which makes ``EvseMeter`` readable."""
 
     s0_inputs = flags(8113, S0Inputs)
     """S0 input levels and hardware capabilities."""
+
+    @override
+    async def write(self, field: str, value: Any) -> None:
+        """Write a field; the cable override never above the plugged cable's rating.
+
+        The rating keeps the cable from overheating. Without a cable (rating 0)
+        the override is not checked against it.
+        """
+        rating = self.cable_current
+        if field == "fixed_current" and rating and value > rating:
+            raise ValueError(f"{value} A is above the plugged cable's {rating} A")
+        await super().write(field, value)
 
     @property
     def vehicle_connected(self) -> bool | None:
@@ -174,8 +193,11 @@ class EvseSettings(Component):
     default_charging_enabled = boolean(8082, writable=True)
     """``EvseStatus.charging_enabled`` after a reboot."""
 
-    fail_safe_duration = uint32(8083, writable=in_range(0, 86400), unit="s")
-    """Seconds without Modbus traffic before ``fail_safe_current`` applies; 0 disables."""
+    fail_safe_duration = uint32(8083, writable=fail_safe_duration, unit="s")
+    """Seconds without Modbus traffic before ``fail_safe_current`` applies; 0 disables.
+
+    At least ``MIN_FAIL_SAFE_DURATION`` otherwise, so it never trips between polls.
+    """
 
     fail_safe_current = gauge(
         8085, 0.1, signed=False, writable=charging_current_or_off, unit="A"

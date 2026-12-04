@@ -15,13 +15,13 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import CONF_HOST, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from custom_components.cfos_powerbrain.const import CONF_S0_METERS, DOMAIN
 from tests.integration.conftest import ENTRY_DATA, ReopenableMockConnection, poll
-from tests.registers import SERIAL
+from tests.registers import SERIAL, ascii_words
 
 
 async def test_setup_and_unload(
@@ -47,6 +47,29 @@ async def test_setup_and_unload(
     connection = mock_modbus[4701]
     assert isinstance(connection, ReopenableMockConnection)
     assert connection.closed_count >= 1
+
+
+async def test_setup_with_an_ipv6_address(
+    hass: HomeAssistant,
+    mock_modbus: dict[int, MockModbusConnection],
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=SERIAL,
+        data={**ENTRY_DATA, CONF_HOST: "fd00::50"},
+        title="cFos Power Brain Wallbox",
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    device = device_registry.async_get_device_by_identifier(
+        (DOMAIN, SERIAL), entry.entry_id
+    )
+    assert device is not None
+    assert device.configuration_url == "http://[fd00::50]"
 
 
 async def test_setup_retries_while_unreachable(
@@ -75,6 +98,23 @@ async def test_setup_fails_for_other_vendor(
     await hass.async_block_till_done()
 
     assert config_entry.state is ConfigEntryState.SETUP_ERROR
+
+
+async def test_setup_fails_for_another_wallbox(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_modbus: dict[int, MockModbusConnection],
+) -> None:
+    """Another controller at the address, e.g. after a DHCP swap, is not used."""
+    mock_modbus[4701].for_unit(1).holding[8008] = ascii_words("PB2X999999", 8)
+    config_entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert "PB2X999999" in str(config_entry.reason)
+    assert hass.states.get("sensor.cfos_power_brain_wallbox_power") is None
 
 
 async def test_refused_settings_block_does_not_block_setup(
@@ -249,7 +289,8 @@ async def test_unanswering_s0_meter_does_not_block_setup(
     config_entry: MockConfigEntry,
     mock_modbus: dict[int, MockModbusConnection],
 ) -> None:
-    mock_modbus[4702].for_unit(2).fail_requests(ModbusTimeoutError("no answer"))
+    meter = mock_modbus[4702].for_unit(2)
+    meter.fail_requests(ModbusTimeoutError("no answer"))
     config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
         config_entry, options={CONF_S0_METERS: ["1"]}
@@ -263,6 +304,36 @@ async def test_unanswering_s0_meter_does_not_block_setup(
         == STATE_UNAVAILABLE
     )
     assert hass.states.get("sensor.cfos_power_brain_wallbox_power").state == "7360"
+    # One timeout for the meter: its settings (8042-8047) were not tried too.
+    assert [event.address for event in meter.read_events] == [8000]
+
+
+async def test_s0_meter_of_another_vendor_does_not_fail_the_entry(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_modbus: dict[int, MockModbusConnection],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A wrong unit at an S0 port leaves the meter unavailable, not the entry."""
+    mock_modbus[4702].for_unit(2).holding[8000] = [0, 0x1234]
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        config_entry, options={CONF_S0_METERS: ["1"]}
+    )
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert (
+        hass.states.get("sensor.cfos_power_brain_wallbox_s0_meter_1_power").state
+        == STATE_UNAVAILABLE
+    )
+    # Logged once as unavailable, not as a failed setup of the entry.
+    assert "setup failed" not in caplog.text
+    unavailable = [
+        r for r in caplog.records if "S0 meter 1 cannot be read" in r.getMessage()
+    ]
+    assert len(unavailable) == 1
 
 
 async def test_entry_from_0_2_is_left_as_it_is(

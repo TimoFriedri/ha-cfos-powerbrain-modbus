@@ -64,6 +64,7 @@ def _phase_currents(
     key: str = "current",
     translation_key: str = "phase_current",
     enabled: bool = True,
+    exists_fn: Callable[[Any], bool] | None = None,
 ) -> tuple[CfosSensorEntityDescription[Any], ...]:
     """Describe the three phase currents of a meter component."""
     return tuple(
@@ -77,11 +78,15 @@ def _phase_currents(
             state_class=SensorStateClass.MEASUREMENT,
             suggested_display_precision=1,
             entity_registry_enabled_default=enabled,
+            exists_fn=exists_fn,
             value_fn=attrgetter(f"current_l{phase}"),
         )
         for phase in (1, 2, 3)
     )
 
+
+# Meter flag bit 0 (8057): the meter has individual phases.
+_HAS_PHASE_CURRENTS = attrgetter("has_phase_currents")
 
 WALLBOX_SENSORS: tuple[CfosSensorEntityDescription[Any], ...] = (
     CfosSensorEntityDescription[EvseStatus](
@@ -110,6 +115,7 @@ WALLBOX_SENSORS: tuple[CfosSensorEntityDescription[Any], ...] = (
         component="status",
         device_class=SensorDeviceClass.CURRENT,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
         suggested_display_precision=1,
         value_fn=lambda status: status.cable_current,
@@ -140,12 +146,13 @@ WALLBOX_SENSORS: tuple[CfosSensorEntityDescription[Any], ...] = (
         state_class=SensorStateClass.TOTAL_INCREASING,
         value_fn=lambda meter: meter.energy,
     ),
-    *_phase_currents("meter"),
+    *_phase_currents("meter", exists_fn=_HAS_PHASE_CURRENTS),
     CfosSensorEntityDescription[EvseMeter](
         key="active_phases",
         translation_key="active_phases",
         component="meter",
         state_class=SensorStateClass.MEASUREMENT,
+        exists_fn=_HAS_PHASE_CURRENTS,
         value_fn=lambda meter: meter.active_phases,
     ),
     CfosSensorEntityDescription[EvseHealth](
@@ -162,6 +169,7 @@ WALLBOX_SENSORS: tuple[CfosSensorEntityDescription[Any], ...] = (
         key="restart_count",
         translation_key="restart_count",
         component="health",
+        state_class=SensorStateClass.TOTAL_INCREASING,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
         value_fn=lambda health: health.restart_count,
@@ -187,7 +195,7 @@ S0_METER_SENSORS: tuple[CfosSensorEntityDescription[Any], ...] = (
         state_class=SensorStateClass.TOTAL_INCREASING,
         value_fn=lambda readings: readings.energy,
     ),
-    *_phase_currents("readings"),
+    *_phase_currents("readings", exists_fn=_HAS_PHASE_CURRENTS),
     CfosSensorEntityDescription[S0MeterReadings](
         key="pulses",
         translation_key="pulses",
@@ -308,6 +316,7 @@ def _variable_sensors(
             translation_key="variable",
             translation_placeholders={"name": name},
             component="variables",
+            state_class=SensorStateClass.MEASUREMENT,
             value_fn=_variable_value(index),
         )
         sensors.append(CfosSensor(manager, description))

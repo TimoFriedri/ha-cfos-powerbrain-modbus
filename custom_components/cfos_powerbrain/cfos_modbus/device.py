@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, override
 
 from modbus_connection.model import Device, Raw, UpdateReport, read_optional
 
-from .const import WAKE_UP_SECONDS
+from .const import REDACTED, WAKE_UP_SECONDS
 from .enums import PhaseRelay
 from .evse import EvseHealth, EvseMeter, EvseSettings, EvseStatus
 from .identity import Identity
@@ -21,7 +22,7 @@ class UnsupportedDeviceError(Exception):
     """The unit answers, but does not identify as a cFos device."""
 
 
-class CfosDevice(Device):
+class CfosDevice(Device, ABC):
     """A cFos Modbus unit, polled as readings and settings."""
 
     IDENTITY: tuple[str, ...] = ()
@@ -31,19 +32,30 @@ class CfosDevice(Device):
     SETTINGS: tuple[str, ...] = ()
 
     @property
+    @abstractmethod
     def serial_number(self) -> str | None:
         """Serial number of the device."""
-        raise NotImplementedError
 
     @property
+    @abstractmethod
     def firmware_version(self) -> str | None:
         """Firmware version of the device."""
-        raise NotImplementedError
 
     @property
     def private_registers(self) -> Iterable[int]:
         """Registers that identify the owner, for redacting a raw dump."""
         return ()
+
+    def redact(self, raw: Raw) -> dict[str, dict[int, int | bool | str]]:
+        """A copy of a raw dump with the registers that identify the owner masked."""
+        private = set(self.private_registers)
+        return {
+            table: {
+                address: REDACTED if address in private else value
+                for address, value in registers.items()
+            }
+            for table, registers in raw.items()
+        }
 
     def summary(self) -> dict[str, Any]:
         """What a bug report needs besides the registers."""

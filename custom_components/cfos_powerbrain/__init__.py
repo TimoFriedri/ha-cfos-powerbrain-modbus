@@ -5,10 +5,12 @@ from __future__ import annotations
 from datetime import timedelta
 
 from modbus_connection import ModbusTcpParams, ModbusUnit
+from yarl import URL
 
 from homeassistant.components.modbus import async_get_unit
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SCAN_INTERVAL, Platform
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.device_registry import ChildDeviceInfo, DeviceInfo
 from homeassistant.helpers.typing import ConfigType
@@ -70,6 +72,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: CfosConfigEntry) -> None
     # settings are not needed for that; their entities go unavailable while
     # the settings block does not answer instead of holding up the rest.
     await readings.async_config_entry_first_refresh()
+    if wallbox.serial_number != serial:
+        # Another controller answers at the address, e.g. after two wallboxes
+        # swapped their DHCP leases: never control it as this one.
+        raise ConfigEntryError(
+            translation_domain=DOMAIN,
+            translation_key="other_wallbox",
+            translation_placeholders={
+                "found": wallbox.serial_number or "-",
+                "expected": serial,
+            },
+        )
     await settings.async_refresh()
 
     identity = wallbox.identity
@@ -80,7 +93,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CfosConfigEntry) -> None
         name=entry.title,
         serial_number=serial,
         sw_version=identity.firmware_version,
-        configuration_url=f"http://{entry.data[CONF_HOST]}",
+        configuration_url=_configuration_url(entry),
     )
     runtime_data = CfosRuntimeData(
         wallbox=CfosUnitData(
@@ -122,12 +135,14 @@ async def _async_setup_s0_meter(
         _async_get_unit(hass, entry, S0_METER_PORTS[number], S0_METER_UNIT_IDS[number])
     )
     readings, settings = _coordinators(
-        hass, entry, meter, interval, f"{entry.title} S0 meter {number}"
+        hass, entry, meter, interval, f"{entry.title} S0 meter {number}", optional=True
     )
     # Optional: its entities go unavailable while it does not answer instead
-    # of holding up the wallbox.
+    # of holding up the wallbox. Its settings wait for their own poll then,
+    # so an unreachable meter costs one timeout, not two.
     await readings.async_refresh()
-    await settings.async_refresh()
+    if readings.last_update_success:
+        await settings.async_refresh()
     prefix = f"{serial}_s0_{number}"
     return CfosUnitData(
         device=meter,
@@ -184,11 +199,17 @@ async def _async_setup_charging_manager(
             manufacturer=MANUFACTURER,
             model=(common.model if common else None) or "Charging Manager",
             translation_key="charging_manager",
+            serial_number=manager.serial_number,
             sw_version=manager.firmware_version,
-            configuration_url=f"http://{entry.data[CONF_HOST]}",
+            configuration_url=_configuration_url(entry),
         ),
         unique_id_prefix=f"{serial}_charging_manager",
     )
+
+
+def _configuration_url(entry: CfosConfigEntry) -> str:
+    """The web interface on the wallbox's host; an IPv6 address in brackets."""
+    return str(URL.build(scheme="http", host=entry.data[CONF_HOST]))
 
 
 @callback

@@ -18,6 +18,7 @@ from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from custom_components.cfos_powerbrain.const import (
     CONF_CHARGING_MANAGER,
     CONF_S0_METERS,
+    CONF_UNIT_ID,
     DOMAIN,
 )
 from tests.integration.conftest import ENTRY_DATA, ReopenableMockConnection
@@ -71,6 +72,23 @@ async def test_user_flow_rejects_scan_interval_out_of_range(
     with pytest.raises(InvalidData):
         await hass.config_entries.flow.async_configure(
             result["flow_id"], {**ENTRY_DATA, CONF_SCAN_INTERVAL: seconds}
+        )
+
+
+@pytest.mark.parametrize(("key", "value"), [(CONF_PORT, 4701.9), (CONF_UNIT_ID, 1.7)])
+async def test_user_flow_rejects_fractions(
+    hass: HomeAssistant,
+    mock_modbus: dict[int, MockModbusConnection],
+    key: str,
+    value: float,
+) -> None:
+    """A port or ID with a fraction is refused, not cut off to 4701 or 1."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    with pytest.raises(InvalidData):
+        await hass.config_entries.flow.async_configure(
+            result["flow_id"], {**ENTRY_DATA, key: value}
         )
 
 
@@ -140,11 +158,14 @@ async def test_user_flow_already_configured(
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
+    # The same wallbox under another address.
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], ENTRY_DATA
+        result["flow_id"], {**ENTRY_DATA, CONF_HOST: "192.168.1.51"}
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+    # The existing entry is left as it was.
+    assert config_entry.data == ENTRY_DATA
 
 
 async def test_reconfigure_flow(
@@ -157,7 +178,8 @@ async def test_reconfigure_flow(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "reconfigure"
 
-    new_data = {**ENTRY_DATA, CONF_HOST: "192.168.1.51"}
+    # Blanks around the host, e.g. from copying it, are dropped.
+    new_data = {**ENTRY_DATA, CONF_HOST: " 192.168.1.51 "}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], new_data)
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"

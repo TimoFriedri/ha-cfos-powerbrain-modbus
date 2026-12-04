@@ -1,0 +1,13 @@
+# Weekly updates of the GitHub Actions, which are pinned by commit. One
+# pull request for all of them; CI checks it like any other.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

@@ -24,6 +24,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.cfos_powerbrain.cfos_modbus import MIN_FAIL_SAFE_DURATION
+from custom_components.cfos_powerbrain.const import MAX_SCAN_INTERVAL
 from tests.integration.conftest import poll
 from tests.registers import record_writes, wallbox, words
 
@@ -55,6 +57,11 @@ async def test_states(hass: HomeAssistant) -> None:
     for entity_id, state in expected.items():
         assert (current := hass.states.get(entity_id)) is not None, entity_id
         assert current.state == state, entity_id
+
+    # Kept in the long-term statistics.
+    cable = hass.states.get("sensor.cfos_power_brain_wallbox_cable_current_rating")
+    assert cable is not None
+    assert cable.attributes["state_class"] == "measurement"
 
     # Settings that go to flash are hidden until enabled.
     assert hass.states.get("number.cfos_power_brain_wallbox_fail_safe_current") is None
@@ -97,6 +104,29 @@ async def test_optional_entities(
     assert "select.cfos_power_brain_wallbox_phase_mode" not in entity_ids
     assert "switch.cfos_power_brain_wallbox_relay_2" not in entity_ids
     assert "switch.cfos_power_brain_wallbox_charging_enabled" in entity_ids
+
+
+async def test_meter_without_individual_phases(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    evse: MockModbusUnit,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Meter flag bit 0 clear: no phase currents, which would only read 0."""
+    evse.holding[8057] = 0
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    entity_ids = {
+        entry.entity_id
+        for entry in er.async_entries_for_config_entry(
+            entity_registry, config_entry.entry_id
+        )
+    }
+    assert "sensor.cfos_power_brain_wallbox_current_l1" not in entity_ids
+    assert "sensor.cfos_power_brain_wallbox_active_phases" not in entity_ids
+    assert "sensor.cfos_power_brain_wallbox_power" in entity_ids
 
 
 async def test_relay2_switch(
@@ -188,13 +218,40 @@ async def test_flash_settings_skip_unchanged_writes(
 async def test_rejected_value(hass: HomeAssistant, evse: MockModbusUnit) -> None:
     writes = record_writes(evse)
 
-    with pytest.raises(HomeAssistantError, match="does not accept"):
+    with pytest.raises(
+        HomeAssistantError,
+        match=r"does not accept this value: 3\.0 is neither 0 \(off\) nor within 6",
+    ):
         await hass.services.async_call(
             "number",
             SERVICE_SET_VALUE,
             {
                 ATTR_ENTITY_ID: "number.cfos_power_brain_wallbox_cable_current_override",
                 ATTR_VALUE: 3,
+            },
+            blocking=True,
+        )
+    assert writes == []
+
+
+def test_polling_never_trips_the_fail_safe() -> None:
+    """The slowest polling interval leaves room within the shortest timeout."""
+    assert 2 * MAX_SCAN_INTERVAL <= MIN_FAIL_SAFE_DURATION
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
+async def test_fail_safe_timeout_shorter_than_a_minute_is_rejected(
+    hass: HomeAssistant, evse: MockModbusUnit
+) -> None:
+    writes = record_writes(evse)
+
+    with pytest.raises(HomeAssistantError, match="neither 0"):
+        await hass.services.async_call(
+            "number",
+            SERVICE_SET_VALUE,
+            {
+                ATTR_ENTITY_ID: "number.cfos_power_brain_wallbox_fail_safe_timeout",
+                ATTR_VALUE: 5,
             },
             blocking=True,
         )

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from modbus_connection import ModbusTimeoutError
+from modbus_connection import ModbusConnectionError
 from modbus_connection.mock import MockModbusConnection
 from pytest_homeassistant.common import (
     MockConfigEntry,
@@ -15,6 +15,7 @@ from pytest_homeassistant.typing import ClientSessionGenerator
 
 from homeassistant.core import HomeAssistant, State
 
+from tests.integration.conftest import HOST
 from tests.registers import SERIAL
 
 
@@ -45,11 +46,17 @@ async def test_diagnostics_without_an_answer(
     mock_modbus: dict[int, MockModbusConnection],
 ) -> None:
     """A wallbox that stops answering still gives diagnostics, with the error."""
-    mock_modbus[4701].for_unit(1).fail_requests(ModbusTimeoutError("no answer"))
+    mock_modbus[4701].for_unit(1).fail_requests(
+        ModbusConnectionError(f"could not connect to {HOST}:4701")
+    )
 
     result = await get_diagnostics_for_config_entry(hass, hass_client, init_integration)
 
-    assert "no answer" in result["wallbox"]["registers"]["error"]
+    # The error, without the host it names.
+    assert result["wallbox"]["registers"]["error"] == (
+        "could not connect to **REDACTED**:4701"
+    )
+    assert HOST not in str(result)
 
 
 async def test_session_energy_survives_restart(

@@ -213,6 +213,39 @@ async def test_write_volatile_controls(unit: MockModbusUnit) -> None:
     ]
 
 
+@pytest.mark.parametrize("seconds", [5, 59, 86401])
+async def test_fail_safe_timeout_outlasts_the_polls(
+    unit: MockModbusUnit, seconds: int
+) -> None:
+    """A timeout shorter than a minute would trip between two polls."""
+    device = CfosWallbox(unit)
+    writes = record_writes(unit)
+
+    with pytest.raises(ValueError, match="neither 0"):
+        await device.settings.write("fail_safe_duration", seconds)
+    assert writes == []
+
+
+async def test_cable_override_stays_within_the_cable_rating(
+    unit: MockModbusUnit,
+) -> None:
+    """A 32 A cable is plugged in: more than 32 A would overheat it."""
+    device = CfosWallbox(unit)
+    await device.async_update()
+    writes = record_writes(unit)
+
+    with pytest.raises(ValueError, match=r"above the plugged cable's 32\.0 A"):
+        await device.status.write("fixed_current", 32.1)
+    await device.status.write("fixed_current", 16)
+    await device.status.write("fixed_current", 0)
+
+    unit.holding[8090] = 0  # no cable: nothing to check against
+    await device.async_update()
+    await device.status.write("fixed_current", 40)
+
+    assert writes == [(8091, [160]), (8091, [0]), (8091, [400])]
+
+
 async def test_write_fail_safe(unit: MockModbusUnit) -> None:
     device = CfosWallbox(unit)
     writes = record_writes(unit)

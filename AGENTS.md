@@ -29,8 +29,8 @@ users: [README](README.md).
 
 ## Set up and check
 
-- [uv](https://docs.astral.sh/uv/) in the version of `required-version`
-  (`pyproject.toml`), as in CI.
+- [uv](https://docs.astral.sh/uv/) in a version `required-version`
+  (`pyproject.toml`) allows; CI installs the newest of them.
 - `.python-version`: Python 3.14, as Home Assistant. Otherwise uv picks a newer
   Python without wheels for many packages.
 - The `dev` group pins Home Assistant; `uv.lock` pins the rest. After changing

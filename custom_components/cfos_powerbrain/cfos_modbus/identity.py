@@ -28,9 +28,7 @@ class Identity(Component):
     device_id = integer(8003, signed=False)
     """Which device inside the product answers: EVSE or one of the S0 meters."""
 
-    # The register map gives product_version two registers and product_build
-    # the second of them, so read the version as one word packing major.minor
-    # the way mapping_version does.
+    # One word packing major.minor, like mapping_version.
     _version = raw_register(8004)
 
     build = integer(8005, signed=False)
@@ -42,7 +40,7 @@ class Identity(Component):
     """Serial number of the controller."""
 
     name = string(8016, 16)
-    """Product name, "cFos Power Brain Controller"."""
+    """Product name; "cFos Power Brain" in the register map."""
 
     @property
     def is_cfos(self) -> bool:

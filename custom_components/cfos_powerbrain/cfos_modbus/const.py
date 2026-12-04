@@ -22,5 +22,16 @@ MIN_CHARGING_CURRENT: Final = 6.0
 MAX_CHARGING_CURRENT: Final = 63.0
 """Highest current the registers accept, in A; most models cap lower."""
 
+MIN_FAIL_SAFE_DURATION: Final = 60
+"""Shortest fail-safe timeout accepted, in s.
+
+The timeout has to outlast the gap between two polls, with room for a retry:
+a shorter one makes the wallbox apply the fail-safe current between polls.
+60 s covers a master that polls every 30 s.
+"""
+
 WAKE_UP_SECONDS: Final = 5
 """How long a wake-up interrupts the control pilot, in s."""
+
+REDACTED: Final = "**REDACTED**"
+"""What a redacted register or value reads as in a dump."""

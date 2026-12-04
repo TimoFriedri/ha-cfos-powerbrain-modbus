@@ -11,10 +11,21 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 
-from .cfos_modbus import UnsupportedDeviceError
+from .cfos_modbus import REDACTED, UnsupportedDeviceError
 from .coordinator import CfosConfigEntry, CfosUnitData
 
 TO_REDACT = {CONF_HOST}
+
+
+def _without_host(data: Any, host: str) -> Any:
+    """``data`` with the host masked in every text, e.g. in connection errors."""
+    if isinstance(data, str):
+        return data.replace(host, REDACTED)
+    if isinstance(data, dict):
+        return {key: _without_host(value, host) for key, value in data.items()}
+    if isinstance(data, list):
+        return [_without_host(value, host) for value in data]
+    return data
 
 
 async def _async_unit_diagnostics(unit: CfosUnitData[Any]) -> dict[str, Any]:
@@ -38,13 +49,8 @@ async def _async_unit_diagnostics(unit: CfosUnitData[Any]) -> dict[str, Any]:
     except (ModbusError, SunSpecError, UnsupportedDeviceError) as err:
         result["registers"] = {"error": str(err)}
         return result
-    # Redacted only now: the Charging Manager's serial is placed by the scan.
-    holding = registers.get("holding", {})
-    for address in device.private_registers:
-        if address in holding:
-            holding[address] = "**REDACTED**"
     result |= device.summary()
-    result["registers"] = registers
+    result["registers"] = device.redact(registers)
     return result
 
 
@@ -53,7 +59,7 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
     runtime_data = entry.runtime_data
-    return {
+    diagnostics = {
         "entry": async_redact_data(
             {"data": dict(entry.data), "options": dict(entry.options)}, TO_REDACT
         ),
@@ -68,3 +74,5 @@ async def async_get_config_entry_diagnostics(
             else None
         ),
     }
+    result: dict[str, Any] = _without_host(diagnostics, entry.data[CONF_HOST])
+    return result

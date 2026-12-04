@@ -14,6 +14,12 @@ on:
 
 permissions: {}
 
+concurrency:
+  # A newer push to the same pull request supersedes a running check; runs on
+  # main all finish.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   changes:
     # Which checks the change needs. Jobs skip rather than the workflow, so
@@ -21,6 +27,7 @@ jobs:
     # run everything.
     name: Changes
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       pull-requests: read # a pull request's files come from the API
     outputs:
@@ -65,6 +72,7 @@ jobs:
               - custom_components/cfos_powerbrain/cfos_modbus/**
               - tests/lib/**
               - tests/registers.py
+              - script/dump_registers.py
             integration:
               - *workflow
               - *dependencies
@@ -78,6 +86,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.lint == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out the repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -106,6 +115,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out the repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -133,6 +143,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.library == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       matrix:
         modbus-connection: ["==4.12.7", ""]
@@ -154,11 +165,19 @@ jobs:
           --with pytest --with pytest-asyncio
           pytest tests/lib -p no:cacheprovider
 
+      - name: Bug-report script
+        # Its tests cover the dump; this starts its command line.
+        run: >
+          uv run --no-project
+          --with "modbus-connection[tmodbus]${{ matrix.modbus-connection }}"
+          python script/dump_registers.py --help
+
   quality-scale:
     name: Quality scale
     needs: changes
     if: needs.changes.outputs.integration == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out the repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -201,6 +220,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.integration == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out the repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -217,6 +237,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.integration == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out the repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -231,6 +252,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.integration == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Run HACS validation
         uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
@@ -244,6 +266,7 @@ jobs:
     if: always()
     needs: [changes, lint, test, library, quality-scale, version, hassfest, hacs]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Fail if a job failed or was cancelled
         if: >

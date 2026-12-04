@@ -120,6 +120,19 @@ async def test_rejected_writes(unit: MockModbusUnit) -> None:
     assert writes == []
 
 
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), 1e40])
+async def test_variable_takes_finite_values_only(
+    unit: MockModbusUnit, value: float
+) -> None:
+    cm = CfosChargingManager(unit)
+    await cm.async_update()
+    writes = record_writes(unit)
+
+    with pytest.raises(ValueError, match="not a finite 32-bit float"):
+        await cm.async_set_variable("pv_mode", value)
+    assert writes == []
+
+
 async def test_no_sunspec_server(mock_modbus_unit: MockModbusUnit) -> None:
     cm = CfosChargingManager(mock_modbus_unit)
 

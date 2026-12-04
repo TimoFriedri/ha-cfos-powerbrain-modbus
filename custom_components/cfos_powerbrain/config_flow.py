@@ -56,13 +56,20 @@ from .coordinator import CfosConfigEntry
 _LOGGER = logging.getLogger(__name__)
 
 
+def _integer(value: float) -> int:
+    """The number as an int; a fraction is refused rather than cut off."""
+    if value != int(value):
+        raise probatio.Invalid("expected a whole number")
+    return int(value)
+
+
 def _whole_number(maximum: int) -> probatio.All[Any]:
     """A whole number from 1 to ``maximum``, typed into a box."""
     return probatio.All(
         NumberSelector(
             NumberSelectorConfig(mode=NumberSelectorMode.BOX, min=1, max=maximum)
         ),
-        probatio.Coerce(int),
+        _integer,
     )
 
 
@@ -126,6 +133,15 @@ OPTIONS_SCHEMA = probatio.Schema(
         **CHARGING_MANAGER_SCHEMA,
     }
 )
+
+
+def _connection(user_input: dict[str, Any]) -> dict[str, Any]:
+    """How to reach the wallbox: the host without blanks or IPv6 brackets."""
+    return {
+        CONF_HOST: user_input[CONF_HOST].strip().removeprefix("[").removesuffix("]"),
+        CONF_PORT: user_input[CONF_PORT],
+        CONF_UNIT_ID: user_input[CONF_UNIT_ID],
+    }
 
 
 async def _async_identify_wallbox(
@@ -201,9 +217,7 @@ class CfosPowerBrainConfigFlow(ConfigFlow, domain=DOMAIN):
         placeholders: dict[str, str] = {}
         if user_input is not None:
             # How to reach the wallbox is data; the rest can change in the options.
-            data = {
-                key: user_input[key] for key in (CONF_HOST, CONF_PORT, CONF_UNIT_ID)
-            }
+            data = _connection(user_input)
             options = {
                 key: value for key, value in user_input.items() if key not in data
             }
@@ -212,7 +226,8 @@ class CfosPowerBrainConfigFlow(ConfigFlow, domain=DOMAIN):
             )
             if serial is not None:
                 await self.async_set_unique_id(serial)
-                self._abort_if_unique_id_configured(updates=data)
+                # A new address for it is Reconfigure's job, not a side effect.
+                self._abort_if_unique_id_configured()
                 await _async_check_charging_manager(
                     self.hass, data[CONF_HOST], options, errors, placeholders
                 )
@@ -238,13 +253,14 @@ class CfosPowerBrainConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         placeholders: dict[str, str] = {}
         if user_input is not None:
+            data = _connection(user_input)
             serial = await _async_identify_wallbox(
-                self.hass, user_input, errors, placeholders
+                self.hass, data, errors, placeholders
             )
             if serial is not None:
                 await self.async_set_unique_id(serial)
                 self._abort_if_unique_id_mismatch(reason="wrong_device")
-                return self.async_update_reload_and_abort(entry, data=user_input)
+                return self.async_update_reload_and_abort(entry, data=data)
 
         return self.async_show_form(
             step_id="reconfigure",
