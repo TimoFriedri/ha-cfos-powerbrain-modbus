@@ -24,3 +24,6 @@ MAX_CHARGING_CURRENT: Final = 63.0
 
 WAKE_UP_SECONDS: Final = 5
 """How long a wake-up interrupts the control pilot, in s."""
+
+REDACTED: Final = "**REDACTED**"
+"""What a redacted register or value reads as in a dump."""

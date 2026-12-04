@@ -38,13 +38,8 @@ async def _async_unit_diagnostics(unit: CfosUnitData[Any]) -> dict[str, Any]:
     except (ModbusError, SunSpecError, UnsupportedDeviceError) as err:
         result["registers"] = {"error": str(err)}
         return result
-    # Redacted only now: the Charging Manager's serial is placed by the scan.
-    holding = registers.get("holding", {})
-    for address in device.private_registers:
-        if address in holding:
-            holding[address] = "**REDACTED**"
     result |= device.summary()
-    result["registers"] = registers
+    result["registers"] = device.redact(registers)
     return result
 
 

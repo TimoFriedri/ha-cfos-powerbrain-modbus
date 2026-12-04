@@ -310,8 +310,10 @@ Afterwards, on the wallbox:
    Wallbox (Modbus) → ⋮ → Download diagnostics**. Holds every register read
    (serial numbers and RFID tag redacted) and the Charging Manager's SunSpec
    models.
-2. Or, without Home Assistant: `uv run script/dump_registers.py <host> --raw`,
-   plus `--charging-manager` for the Charging Manager. Without [uv][uv]:
+2. Or, without Home Assistant, from a checkout of this repository:
+   `uv run script/dump_registers.py <host> --raw`, plus `--charging-manager`
+   for the Charging Manager. Serial numbers and the last RFID tag are redacted
+   too: an RFID tag's ID is enough to copy the card. Without [uv][uv]:
    `pip install "modbus-connection[tmodbus]>=4.12.3"`, then `python` instead of
    `uv run`.
 3. Open an [issue][issues] with the file and what you expected.

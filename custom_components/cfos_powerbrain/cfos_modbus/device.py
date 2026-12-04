@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, override
 
 from modbus_connection.model import Device, Raw, UpdateReport, read_optional
 
-from .const import WAKE_UP_SECONDS
+from .const import REDACTED, WAKE_UP_SECONDS
 from .enums import PhaseRelay
 from .evse import EvseHealth, EvseMeter, EvseSettings, EvseStatus
 from .identity import Identity
@@ -44,6 +44,17 @@ class CfosDevice(Device):
     def private_registers(self) -> Iterable[int]:
         """Registers that identify the owner, for redacting a raw dump."""
         return ()
+
+    def redact(self, raw: Raw) -> dict[str, dict[int, int | bool | str]]:
+        """A copy of a raw dump with the registers that identify the owner masked."""
+        private = set(self.private_registers)
+        return {
+            table: {
+                address: REDACTED if address in private else value
+                for address, value in registers.items()
+            }
+            for table, registers in raw.items()
+        }
 
     def summary(self) -> dict[str, Any]:
         """What a bug report needs besides the registers."""
