@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any, override
+
 from modbus_connection.model import (
     Component,
     NumberField,
@@ -86,6 +88,18 @@ class EvseStatus(Component):
 
     s0_inputs = flags(8113, S0Inputs)
     """S0 input levels and hardware capabilities."""
+
+    @override
+    async def write(self, field: str, value: Any) -> None:
+        """Write a field; the cable override never above the plugged cable's rating.
+
+        The rating keeps the cable from overheating. Without a cable (rating 0)
+        the override is not checked against it.
+        """
+        rating = self.cable_current
+        if field == "fixed_current" and rating and value > rating:
+            raise ValueError(f"{value} A is above the plugged cable's {rating} A")
+        await super().write(field, value)
 
     @property
     def vehicle_connected(self) -> bool | None:

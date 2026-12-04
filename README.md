@@ -175,7 +175,7 @@ firmware.
 | Charging enabled (8094) | Default charging enabled (8082) | Off stops charging, the vehicle stays plugged in. A sleeping vehicle may need **Wake up vehicle**. |
 | Phase mode (8087) | not documented | 1 or 3 phases; on 1 phase, 6 A is about 1.4 kW instead of 4.1 kW. Controller Rev. F or later. Switches a contactor: leave minutes between switches. |
 | Relay 2 (8088) | not documented | Controller Rev. F or later, relay fitted (8113 bits 9–10). Only switches on while relay 1 is off. |
-| Cable current override (8091) | Default cable current override (8080) | Replaces the rating detected from the cable (8090). **Never above the cable's rating.** |
+| Cable current override (8091) | Default cable current override (8080) | Replaces the rating detected from the cable (8090). **Never above the cable's rating**: a value above the plugged cable's rating is refused. |
 | Wake up vehicle (8086) | – | Disconnects the control pilot for 5 s: wakes most vehicles that fell asleep. |
 
 Re-apply volatile values after a wallbox reboot, e.g. when **Charging state**
