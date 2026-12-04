@@ -64,8 +64,8 @@ Manager** (load management, solar surplus charging, charging rules).
   Manager's SunSpec server answers when it is on.
 - **Reconfigure** changes host, port and slave ID.
 - **Options** (gear on the entry): polling interval; **S0 meters** 1 and 2 as
-  devices below the wallbox; the Charging Manager fields above. Settings like
-  the fail-safe are read every 5 minutes.
+  devices below the wallbox; the Charging Manager fields above. Settings, the
+  controller temperature and the restart counter are read every 5 minutes.
 - Runs side by side with the HTTP-API-based
   [`powerbrain` integration][rest-integration] (another domain).
 
@@ -117,21 +117,28 @@ Modbus slave ID 1, port 4701; per cFos'
 | 8096 | Last RFID | diagnostic, disabled | read-only | |
 | 8113 | Phase switching allowed | diagnostic | read-only | |
 | 8120 | Restarts | diagnostic, disabled | read-only | |
-| 8122 | Controller temperature | diagnostic | read-only | controller Rev. 3.0 and later |
+| 8122 | Controller temperature | diagnostic | read-only | cFos Wallbox Booster, controller Rev. 3.0 and later |
 
-- Energy totals: unavailable while the wallbox cannot be read; 0 Wh after a
-  controller restart reads as unknown; a reading just below the last one is
-  ignored.
+- Energy totals: unavailable while the wallbox cannot be read. A reading of
+  0 Wh, which the controller reports briefly after it starts, keeps the last
+  total. A reading less than 1 % below the last total is ignored too, so the
+  total stays until the counter passes it again.
 
 ### S0 meters
 
 Optional; slave IDs 2 and 3, ports 4702 and 4703; devices below the wallbox.
 
-- Power, total energy, currents L1–L3: read-only; the currents only with
-  individual phases (8057 bit 0).
-- Disabled by default: pulse counter, time between pulses (read-only); pulses
-  per kWh, nominal voltages (**flash**); reset energy and reset pulses buttons
-  (**flash**).
+| Register | Entity | Type | Writes | Notes |
+| --- | --- | --- | --- | --- |
+| 8042 | Pulses per kWh | config, disabled | **flash** | |
+| 8045–8047 | Nominal voltage L1, L2, L3 | config, disabled | **flash** | |
+| 8050 | Pulses | diagnostic, disabled | read-only | |
+| 8054 | Time between pulses | diagnostic, disabled | read-only | |
+| 8058 | Total energy | sensor | read-only | |
+| 8062 | Power | sensor | read-only | |
+| 8064–8069 | Current L1, L2, L3 | sensor | read-only | with individual phases (8057 bit 0) |
+| 8070 | Reset pulse counter | button, disabled | **flash** | |
+| 8071 | Reset energy counter | button, disabled | **flash** | |
 
 ### Charging Manager
 
@@ -162,7 +169,7 @@ firmware.
 | 40966 | 60000, 14 | Imbalance includes consumers | config, disabled | **flash** | switch |
 | 40968 | 60000, 16 | Total current limit | number | volatile | percent of the maximum total current |
 | 40972–41003 | 60001, 2–33 | Flag 1 … Flag 32 | switch, disabled | volatile | `CM._flag1` … `CM._flag32` in formulas |
-| from 41006 | 60002 | Variable *name* | sensor | volatile | one per variable; set with the [action](#action-set-charging-manager-variable) |
+| from 41006 | 60002 | Variable *name* | sensor | volatile | one per variable, while every name is printable ASCII; set with the [action](#action-set-charging-manager-variable) |
 
 ## Writing values
 
