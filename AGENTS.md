@@ -70,6 +70,7 @@ uv run python script/check_quality_scale.py ../home-assistant-core
 | Quality scale | `script/check_quality_scale.py`: target rules done or exempt, hassfest's rule checks |
 | Version | `script/check_version.py`, see [releases](#commits-and-releases) |
 | Hassfest, HACS | Home Assistant's and HACS' validation |
+| Commit messages | `script/check_commits.py`: the pull request's commits follow Conventional Commits |
 
 - The `changes` job runs each job only when its files change: Markdown alone
   runs none, and **CI passed** still reports.

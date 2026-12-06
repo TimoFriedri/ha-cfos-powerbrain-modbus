@@ -275,12 +275,33 @@ jobs:
         with:
           category: integration
 
+  commits:
+    # Conventional Commits, as AGENTS.md asks, for the commits a pull request
+    # brings; Dependabot's and merges are not checked.
+    name: Commit messages
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0 # the pull request's commits
+          persist-credentials: false
+
+      - name: Check the commit messages
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 script/check_commits.py "$BASE" "$HEAD"
+
   passed:
     # The one check branch protection needs to require. A skipped job had
     # nothing to check, as none of its files changed.
     name: CI passed
     if: always()
-    needs: [changes, lint, test, library, quality-scale, version, hassfest, hacs]
+    needs:
+      [changes, lint, test, library, quality-scale, version, hassfest, hacs, commits]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
