@@ -17,7 +17,7 @@ from pytest_homeassistant.typing import ClientSessionGenerator
 from homeassistant.core import HomeAssistant, State
 
 from custom_components.cfos_powerbrain.const import CONF_S0_METERS
-from tests.integration.conftest import HOST, poll
+from tests.integration.conftest import HOST, poll, state_of
 from tests.registers import SERIAL
 
 
@@ -89,9 +89,7 @@ async def test_session_energy_survives_restart(
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
-    assert (
-        hass.states.get("sensor.cfos_power_brain_wallbox_session_energy").state == "2.0"
-    )
+    assert state_of(hass, "sensor.cfos_power_brain_wallbox_session_energy") == "2.0"
 
 
 async def test_diagnostics_after_a_failed_poll(
@@ -142,6 +140,4 @@ async def test_session_energy_from_an_unknown_stored_shape(
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
-    assert (
-        hass.states.get("sensor.cfos_power_brain_wallbox_session_energy").state == "0.0"
-    )
+    assert state_of(hass, "sensor.cfos_power_brain_wallbox_session_energy") == "0.0"

@@ -306,7 +306,9 @@ async def test_options_flow_checks_new_s0_meters(
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": error}
-    assert result["description_placeholders"]["number"] == "2"
+    placeholders = result["description_placeholders"]
+    assert placeholders is not None
+    assert placeholders["number"] == "2"
 
     undo()
     result = await hass.config_entries.options.async_configure(

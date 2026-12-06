@@ -43,7 +43,7 @@ from custom_components.cfos_powerbrain.const import (
     CONF_S0_METERS,
     DOMAIN,
 )
-from tests.integration.conftest import ENTRY_DATA, poll
+from tests.integration.conftest import ENTRY_DATA, poll, state_of
 from tests.registers import (
     CM_SERIAL,
     SERIAL,
@@ -101,9 +101,7 @@ async def test_enable_in_options(
     assert manager.serial_number == CM_SERIAL
     # Next to the charging point, not behind it.
     assert manager.via_device_id is None
-    assert (
-        float(hass.states.get("sensor.cfos_charging_manager_grid_demand").state) == 2500
-    )
+    assert float(state_of(hass, "sensor.cfos_charging_manager_grid_demand")) == 2500
 
 
 async def test_enable_during_setup(
@@ -127,9 +125,7 @@ async def test_enable_during_setup(
     assert device_registry.async_get_device_by_identifier(
         (DOMAIN, f"{SERIAL}_charging_manager"), entry.entry_id
     )
-    assert (
-        float(hass.states.get("sensor.cfos_charging_manager_grid_demand").state) == 2500
-    )
+    assert float(state_of(hass, "sensor.cfos_charging_manager_grid_demand")) == 2500
 
 
 def _wrong_modbus_id(
@@ -209,9 +205,9 @@ async def test_port_and_id_survive_switching_off(
     assert init_integration.options[CONF_CHARGING_MANAGER_PORT] == 1502
 
     result = await hass.config_entries.options.async_init(init_integration.entry_id)
-    port = next(
-        key for key in result["data_schema"].schema if key == CONF_CHARGING_MANAGER_PORT
-    )
+    schema = result["data_schema"]
+    assert schema is not None
+    port = next(key for key in schema.schema if key == CONF_CHARGING_MANAGER_PORT)
     assert port.description == {"suggested_value": 1502}
 
 
@@ -305,8 +301,8 @@ async def test_hidden_entities(hass: HomeAssistant) -> None:
     for entity_id, state in expected.items():
         assert (current := hass.states.get(entity_id)) is not None, entity_id
         assert current.state == state, entity_id
-    current_l2 = hass.states.get("sensor.cfos_charging_manager_grid_current_l2")
-    assert float(current_l2.state) == pytest.approx(2500 / 230 / 3)
+    current_l2 = state_of(hass, "sensor.cfos_charging_manager_grid_current_l2")
+    assert float(current_l2) == pytest.approx(2500 / 230 / 3)
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_with_manager")
@@ -340,11 +336,8 @@ async def test_writes(hass: HomeAssistant, manager_unit: MockModbusUnit) -> None
         (40972, [1]),
         (40964, float_words(0.0)),
     ]
-    assert (
-        hass.states.get("number.cfos_charging_manager_total_current_limit").state
-        == "50.0"
-    )
-    assert hass.states.get("switch.cfos_charging_manager_flag_1").state == STATE_ON
+    assert state_of(hass, "number.cfos_charging_manager_total_current_limit") == "50.0"
+    assert state_of(hass, "switch.cfos_charging_manager_flag_1") == STATE_ON
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_with_manager")
@@ -381,10 +374,7 @@ async def test_set_variable(
         blocking=True,
     )
     assert writes == [(41004 + 2 + 22 + 20, float_words(0.25))]
-    assert (
-        hass.states.get("sensor.cfos_charging_manager_variable_night_rate").state
-        == "0.25"
-    )
+    assert state_of(hass, "sensor.cfos_charging_manager_variable_night_rate") == "0.25"
     variable = hass.states.get("sensor.cfos_charging_manager_variable_night_rate")
     assert variable is not None
     assert variable.attributes["state_class"] == "measurement"
@@ -489,7 +479,7 @@ async def test_server_off_at_startup(
     await hass.async_block_till_done()
 
     assert config_entry.state is ConfigEntryState.LOADED
-    assert hass.states.get("sensor.cfos_power_brain_wallbox_power").state == "7360"
+    assert state_of(hass, "sensor.cfos_power_brain_wallbox_power") == "7360"
     assert hass.states.get("sensor.cfos_charging_manager_grid_demand") is None
 
     await poll(hass, freezer)  # still not answering: nothing to set up yet
@@ -500,9 +490,7 @@ async def test_server_off_at_startup(
     await hass.async_block_till_done()
 
     assert config_entry.state is ConfigEntryState.LOADED
-    assert (
-        float(hass.states.get("sensor.cfos_charging_manager_grid_demand").state) == 2500
-    )
+    assert float(state_of(hass, "sensor.cfos_charging_manager_grid_demand")) == 2500
 
 
 @pytest.mark.usefixtures("init_with_manager")
@@ -525,9 +513,7 @@ async def test_models_moved_sets_up_again(
     await hass.async_block_till_done()
 
     # Set up again, the scan found the models at their new addresses.
-    assert (
-        float(hass.states.get("sensor.cfos_charging_manager_grid_demand").state) == 2500
-    )
+    assert float(state_of(hass, "sensor.cfos_charging_manager_grid_demand")) == 2500
 
 
 async def test_unavailable_while_unreachable(
@@ -540,10 +526,9 @@ async def test_unavailable_while_unreachable(
     await poll(hass, freezer)
 
     assert (
-        hass.states.get("sensor.cfos_charging_manager_grid_demand").state
-        == STATE_UNAVAILABLE
+        state_of(hass, "sensor.cfos_charging_manager_grid_demand") == STATE_UNAVAILABLE
     )
-    assert hass.states.get("sensor.cfos_power_brain_wallbox_power").state == "7360"
+    assert state_of(hass, "sensor.cfos_power_brain_wallbox_power") == "7360"
 
 
 async def test_diagnostics(

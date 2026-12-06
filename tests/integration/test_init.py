@@ -27,7 +27,12 @@ from custom_components.cfos_powerbrain.const import (
     CONF_S0_METERS,
     DOMAIN,
 )
-from tests.integration.conftest import ENTRY_DATA, ReopenableMockConnection, poll
+from tests.integration.conftest import (
+    ENTRY_DATA,
+    ReopenableMockConnection,
+    poll,
+    state_of,
+)
 from tests.registers import SERIAL, ascii_words
 
 
@@ -49,7 +54,9 @@ async def test_setup_and_unload(
     assert device.serial_number == SERIAL
 
     assert await hass.config_entries.async_unload(init_integration.entry_id)
-    assert init_integration.state is ConfigEntryState.NOT_LOADED
+    entry = hass.config_entries.async_get_entry(init_integration.entry_id)
+    assert entry is not None
+    assert entry.state is ConfigEntryState.NOT_LOADED
     # The modbus integration closed the connection behind the last holder.
     connection = mock_modbus[4701]
     assert isinstance(connection, ReopenableMockConnection)
@@ -135,7 +142,7 @@ async def test_refused_settings_block_does_not_block_setup(
     await hass.async_block_till_done()
 
     assert config_entry.state is ConfigEntryState.LOADED
-    assert hass.states.get("sensor.cfos_power_brain_wallbox_power").state == "7360"
+    assert state_of(hass, "sensor.cfos_power_brain_wallbox_power") == "7360"
 
 
 async def test_failing_block_is_logged_once(
@@ -152,19 +159,14 @@ async def test_failing_block_is_logged_once(
     unit.fail_read(8057, IllegalDataAddressError())
     await poll(hass, freezer)
     await poll(hass, freezer)
-    assert (
-        hass.states.get("sensor.cfos_power_brain_wallbox_power").state
-        == STATE_UNAVAILABLE
-    )
+    assert state_of(hass, "sensor.cfos_power_brain_wallbox_power") == STATE_UNAVAILABLE
     # The status block still answers.
-    assert (
-        hass.states.get("binary_sensor.cfos_power_brain_wallbox_charging").state == "on"
-    )
+    assert state_of(hass, "binary_sensor.cfos_power_brain_wallbox_charging") == "on"
 
     unit.fail_read(8057, None)
     await poll(hass, freezer)
     await poll(hass, freezer)
-    assert hass.states.get("sensor.cfos_power_brain_wallbox_power").state == "7360"
+    assert state_of(hass, "sensor.cfos_power_brain_wallbox_power") == "7360"
 
     # "<entry title>: <what happened>: <cause>"
     logged = [
@@ -191,7 +193,7 @@ async def test_no_block_answering(
     await poll(hass, freezer)
 
     assert (
-        hass.states.get("binary_sensor.cfos_power_brain_wallbox_charging").state
+        state_of(hass, "binary_sensor.cfos_power_brain_wallbox_charging")
         == STATE_UNAVAILABLE
     )
 
@@ -212,12 +214,12 @@ async def test_outage_and_recovery(
     unit.fail_requests(ModbusTimeoutError("no answer"))
     await poll(hass, freezer)
     for entity_id in entity_ids:
-        assert hass.states.get(entity_id).state == STATE_UNAVAILABLE, entity_id
+        assert state_of(hass, entity_id) == STATE_UNAVAILABLE, entity_id
 
     unit.fail_requests(None)
     await poll(hass, freezer)
     for entity_id, state in entity_ids.items():
-        assert hass.states.get(entity_id).state == state, entity_id
+        assert state_of(hass, entity_id) == state, entity_id
 
 
 async def test_s0_meters(
@@ -244,8 +246,8 @@ async def test_s0_meters(
     assert meter.parent_device_id == wallbox.id
 
     prefix = "sensor.cfos_power_brain_wallbox_s0_meter"
-    assert hass.states.get(f"{prefix}_1_power").state == "3000"
-    assert hass.states.get(f"{prefix}_2_total_energy").state == "5000.0"
+    assert state_of(hass, f"{prefix}_1_power") == "3000"
+    assert state_of(hass, f"{prefix}_2_total_energy") == "5000.0"
 
 
 async def test_s0_meter_of_0_5_becomes_a_child_device(
@@ -288,7 +290,7 @@ async def test_s0_meter_of_0_5_becomes_a_child_device(
     assert meter is not None
     assert meter.id == old_meter.id  # device automations keep working
     assert meter.parent_device_id == wallbox.id
-    assert hass.states.get("sensor.s0_meter_1_power").state == "3000"
+    assert state_of(hass, "sensor.s0_meter_1_power") == "3000"
 
 
 async def test_switched_off_units_lose_their_devices(
@@ -372,10 +374,10 @@ async def test_unanswering_s0_meter_does_not_block_setup(
 
     assert config_entry.state is ConfigEntryState.LOADED
     assert (
-        hass.states.get("sensor.cfos_power_brain_wallbox_s0_meter_1_power").state
+        state_of(hass, "sensor.cfos_power_brain_wallbox_s0_meter_1_power")
         == STATE_UNAVAILABLE
     )
-    assert hass.states.get("sensor.cfos_power_brain_wallbox_power").state == "7360"
+    assert state_of(hass, "sensor.cfos_power_brain_wallbox_power") == "7360"
     # One timeout for the meter: its settings (8042-8047) were not tried too.
     assert [event.address for event in meter.read_events] == [8000]
 
@@ -397,7 +399,7 @@ async def test_s0_meter_of_another_vendor_does_not_fail_the_entry(
 
     assert config_entry.state is ConfigEntryState.LOADED
     assert (
-        hass.states.get("sensor.cfos_power_brain_wallbox_s0_meter_1_power").state
+        state_of(hass, "sensor.cfos_power_brain_wallbox_s0_meter_1_power")
         == STATE_UNAVAILABLE
     )
     # Logged once as unavailable, not as a failed setup of the entry.
@@ -429,5 +431,5 @@ async def test_entry_from_0_2_is_left_as_it_is(
     await hass.async_block_till_done()
 
     assert entry.title == "cFos Power Brain"
-    assert hass.states.get("sensor.cfos_power_brain_power").state == "7360"
+    assert state_of(hass, "sensor.cfos_power_brain_power") == "7360"
     assert hass.states.get("sensor.cfos_power_brain_wallbox_power") is None

@@ -29,7 +29,7 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.cfos_powerbrain.cfos_modbus import MIN_FAIL_SAFE_DURATION
 from custom_components.cfos_powerbrain.const import MAX_SCAN_INTERVAL
-from tests.integration.conftest import poll
+from tests.integration.conftest import poll, state_of
 from tests.registers import record_writes, wallbox, words
 
 
@@ -190,13 +190,10 @@ async def test_controls_write_volatile_registers(
 
     assert writes == [(8093, [107]), (8094, [0]), (8087, [1]), (8086, [5])]
     assert (
-        hass.states.get("number.cfos_power_brain_wallbox_charging_current_limit").state
+        state_of(hass, "number.cfos_power_brain_wallbox_charging_current_limit")
         == "10.7"
     )
-    assert (
-        hass.states.get("switch.cfos_power_brain_wallbox_charging_enabled").state
-        == "off"
-    )
+    assert state_of(hass, "switch.cfos_power_brain_wallbox_charging_enabled") == "off"
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
@@ -224,7 +221,7 @@ async def test_flash_setting_compared_with_the_device(
     """Changed on the device since the last poll: setting the old value writes."""
     entity_id = "number.cfos_power_brain_wallbox_default_charging_current_limit"
     evse.holding[8081] = 100  # 10 A, set elsewhere; Home Assistant still shows 16
-    assert hass.states.get(entity_id).state == "16.0"
+    assert state_of(hass, entity_id) == "16.0"
     writes = record_writes(evse)
 
     await hass.services.async_call(
@@ -299,27 +296,27 @@ async def test_session_energy(
     hass: HomeAssistant, evse: MockModbusUnit, freezer: FrozenDateTimeFactory
 ) -> None:
     entity_id = "sensor.cfos_power_brain_wallbox_session_energy"
-    assert hass.states.get(entity_id).state == "0.0"
+    assert state_of(hass, entity_id) == "0.0"
 
     evse.holding[8058] = words(1_234_567 + 1500, 4)
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "1.5"
+    assert state_of(hass, entity_id) == "1.5"
 
     # Unplugged: the finished session stays.
     evse.holding[8092] = 0
     evse.holding[8058] = words(1_234_567 + 1600, 4)
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "1.5"
+    assert state_of(hass, entity_id) == "1.5"
 
     # The next vehicle starts a new session.
     evse.holding[8092] = 1
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "0.0"
+    assert state_of(hass, entity_id) == "0.0"
 
     evse.holding[8092] = 2
     evse.holding[8058] = words(1_234_567 + 1600 + 250, 4)
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "0.25"
+    assert state_of(hass, entity_id) == "0.25"
 
 
 @pytest.mark.usefixtures("init_integration")
@@ -331,18 +328,18 @@ async def test_session_energy_through_a_fault(
     plug = "binary_sensor.cfos_power_brain_wallbox_vehicle_connected"
     evse.holding[8058] = words(1_234_567 + 1500, 4)
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "1.5"
+    assert state_of(hass, entity_id) == "1.5"
 
     evse.holding[8092] = 5  # F: error
     await poll(hass, freezer)
-    assert hass.states.get(plug).state == STATE_UNKNOWN
-    assert hass.states.get(entity_id).state == "1.5"
+    assert state_of(hass, plug) == STATE_UNKNOWN
+    assert state_of(hass, entity_id) == "1.5"
 
     evse.holding[8092] = 2  # charging again
     evse.holding[8058] = words(1_234_567 + 1700, 4)
     await poll(hass, freezer)
-    assert hass.states.get(plug).state == STATE_ON
-    assert hass.states.get(entity_id).state == "1.7"
+    assert state_of(hass, plug) == STATE_ON
+    assert state_of(hass, entity_id) == "1.7"
 
 
 @pytest.mark.usefixtures("init_integration")
@@ -354,15 +351,15 @@ async def test_total_energy_ignores_glitch(
     # 0 Wh right after a controller restart reads as unknown, not a reset.
     evse.holding[8058] = words(0, 4)
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "1234.567"
+    assert state_of(hass, entity_id) == "1234.567"
 
     evse.holding[8058] = words(1_234_000, 4)  # a hair below the last value
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "1234.567"
+    assert state_of(hass, entity_id) == "1234.567"
 
     evse.holding[8058] = words(1_240_000, 4)
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "1240.0"
+    assert state_of(hass, entity_id) == "1240.0"
 
 
 @pytest.mark.usefixtures("init_integration")
@@ -384,6 +381,6 @@ async def test_total_takes_a_lasting_lower_reading(
     ):
         evse.holding[8058] = words(wh, 4)
         await poll(hass, freezer)
-        assert hass.states.get(entity_id).state == expected, wh
+        assert state_of(hass, entity_id) == expected, wh
 
     assert caplog.text.count("for 3 polls; taking 1234200") == 1

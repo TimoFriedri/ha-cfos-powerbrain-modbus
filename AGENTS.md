@@ -78,7 +78,8 @@ uv run python script/check_quality_scale.py ../home-assistant-core
 
 ## Code conventions
 
-- **Style:** ruff (rules, import sections in `pyproject.toml`), mypy strict.
+- **Style:** ruff (rules, import sections in `pyproject.toml`), mypy strict
+  over the integration, tests and scripts.
   Docstrings everywhere; comments say why. Follow the surrounding code.
 - **Library first:** registers, decoding and validation in `cfos_modbus`; the
   integration only maps components to entities. Read documented registers
