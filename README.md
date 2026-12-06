@@ -61,7 +61,8 @@ Manager** (load management, solar surplus charging, charging rules).
 | Charging Manager Modbus ID | 1 | Modbus ID of its SunSpec server; shown while the Charging Manager is on |
 
 - Setup checks the vendor ID and serial number, and that the Charging
-  Manager's SunSpec server answers when it is on.
+  Manager's SunSpec server answers when it is on. A second wallbox gets its
+  serial number in its title.
 - **Reconfigure** changes host, port and slave ID.
 - **Options** (gear on the entry): polling interval; **S0 meters** 1 and 2 as
   devices below the wallbox; the Charging Manager fields above. Settings, the

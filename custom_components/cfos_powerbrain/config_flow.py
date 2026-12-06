@@ -273,8 +273,12 @@ class CfosPowerBrainConfigFlow(ConfigFlow, domain=DOMAIN):
                     self.hass, data[CONF_HOST], options, errors, placeholders
                 )
                 if not errors:
+                    # Another wallbox is told apart by its serial number.
+                    title = DEFAULT_NAME
+                    if self._async_current_entries(include_ignore=False):
+                        title = f"{DEFAULT_NAME} {serial}"
                     return self.async_create_entry(
-                        title=DEFAULT_NAME, data=data, options=options
+                        title=title, data=data, options=options
                     )
 
         return self.async_show_form(

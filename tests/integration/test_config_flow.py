@@ -339,3 +339,20 @@ async def test_options_flow_keeps_s0_meters_already_on(
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert config_entry.options[CONF_SCAN_INTERVAL] == 20
+
+
+async def test_second_wallbox_has_its_serial_in_the_title(
+    hass: HomeAssistant, mock_modbus: dict[int, MockModbusConnection]
+) -> None:
+    MockConfigEntry(
+        domain=DOMAIN, unique_id="PB2X999999", data=ENTRY_DATA, title="Garage"
+    ).add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], ENTRY_DATA
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == f"cFos Power Brain Wallbox {SERIAL}"
