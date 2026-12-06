@@ -9,7 +9,7 @@
       "cannot_connect": "Failed to connect: {error}",
       "charging_manager_cannot_connect": "Failed to connect to the Charging Manager: {error}",
       "charging_manager_not_found": "The Charging Manager's SunSpec server does not answer at this port and Modbus ID. Switch it on under \"Address settings\" in the \"Modbus/SunSpec Server\" section of the Charging Manager configuration.",
-      "not_cfos": "The device answered, but it is not a cFos Power Brain Wallbox or Controller.",
+      "not_found": "The device answered, but it is not a cFos Power Brain Wallbox or Controller.",
       "unknown": "Unexpected error, see the log."
     },
     "step": {
@@ -273,6 +273,8 @@
     "error": {
       "charging_manager_cannot_connect": "Failed to connect to the Charging Manager: {error}",
       "charging_manager_not_found": "The Charging Manager's SunSpec server does not answer at this port and Modbus ID. Switch it on under \"Address settings\" in the \"Modbus/SunSpec Server\" section of the Charging Manager configuration.",
+      "s0_meter_cannot_connect": "Failed to connect to S0 meter {number}: {error}",
+      "s0_meter_not_found": "S0 meter {number} answered, but not as an input of a cFos Power Brain Controller.",
       "unknown": "Unexpected error, see the log."
     },
     "step": {

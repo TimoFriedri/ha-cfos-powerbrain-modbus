@@ -120,8 +120,8 @@ def _unexpected(unit: MockModbusUnit) -> Callable[[], None]:
     ("cause", "error"),
     [
         (_no_answer, "cannot_connect"),
-        (_other_vendor, "not_cfos"),
-        (_no_serial, "not_cfos"),
+        (_other_vendor, "not_found"),
+        (_no_serial, "not_found"),
         (_unexpected, "unknown"),
     ],
 )
@@ -257,3 +257,85 @@ async def test_reconfigure_flow_recovers_from_error(
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
+
+
+def _s0_other_vendor(unit: MockModbusUnit) -> Callable[[], None]:
+    unit.holding[8000] = [0, 0x1234]
+    return lambda: unit.holding.update({8000: [0, 0xCF05]})
+
+
+def _s0_refused(unit: MockModbusUnit) -> Callable[[], None]:
+    unit.fail_requests(ModbusConnectionError("refused"))
+    return lambda: unit.fail_requests(None)
+
+
+def _s0_unexpected(unit: MockModbusUnit) -> Callable[[], None]:
+    failing = patch(
+        "custom_components.cfos_powerbrain.config_flow.CfosS0Meter.async_ensure_setup",
+        side_effect=RuntimeError("boom"),
+    )
+    failing.start()
+    return failing.stop
+
+
+@pytest.mark.parametrize(
+    ("cause", "error"),
+    [
+        (_s0_other_vendor, "s0_meter_not_found"),
+        (_s0_refused, "s0_meter_cannot_connect"),
+        (_s0_unexpected, "unknown"),
+    ],
+)
+async def test_options_flow_checks_new_s0_meters(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_modbus: dict[int, MockModbusConnection],
+    cause: Callable[[MockModbusUnit], Callable[[], None]],
+    error: str,
+) -> None:
+    """An S0 meter switched on has to answer; the retry then succeeds."""
+    undo = cause(mock_modbus[4703].for_unit(3))
+    user_input = {
+        CONF_SCAN_INTERVAL: 10,
+        CONF_S0_METERS: ["2"],
+        CONF_CHARGING_MANAGER: False,
+    }
+    result = await hass.config_entries.options.async_init(init_integration.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": error}
+    assert result["description_placeholders"]["number"] == "2"
+
+    undo()
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert init_integration.options[CONF_S0_METERS] == ["2"]
+
+
+async def test_options_flow_keeps_s0_meters_already_on(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_modbus: dict[int, MockModbusConnection],
+) -> None:
+    """A meter that was on before is not checked again: it may be down for now."""
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        config_entry, options={CONF_S0_METERS: ["1"], CONF_CHARGING_MANAGER: False}
+    )
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    mock_modbus[4702].for_unit(2).fail_requests(ModbusConnectionError("refused"))
+
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {CONF_SCAN_INTERVAL: 20, CONF_S0_METERS: ["1"], CONF_CHARGING_MANAGER: False},
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert config_entry.options[CONF_SCAN_INTERVAL] == 20

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 import logging
 from typing import Any, override
 
@@ -35,7 +36,10 @@ from .cfos_modbus import (
     DEFAULT_EVSE_PORT,
     DEFAULT_EVSE_UNIT_ID,
     S0_METER_PORTS,
+    S0_METER_UNIT_IDS,
     CfosChargingManager,
+    CfosDevice,
+    CfosS0Meter,
     CfosWallbox,
     UnsupportedDeviceError,
 )
@@ -144,6 +148,34 @@ def _connection(user_input: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+async def _async_probe[DeviceT: CfosDevice](
+    hass: HomeAssistant,
+    device_type: type[DeviceT],
+    params: ModbusTcpParams,
+    unit_id: int,
+    placeholders: dict[str, str],
+) -> DeviceT | str:
+    """Set a device up once: the device, or not_found, cannot_connect or unknown."""
+    try:
+        async with async_get_temporary_unit(hass, params, unit_id) as unit:
+            device = device_type(unit)
+            await device.async_ensure_setup()
+    except UnsupportedDeviceError:
+        return "not_found"
+    except (ModbusError, HomeAssistantError) as err:
+        placeholders["error"] = str(err)
+        return "cannot_connect"
+    except Exception:
+        _LOGGER.exception("Unexpected error setting up the %s", device_type.__name__)
+        return "unknown"
+    return device
+
+
+def _error(unit: str, reason: str) -> str:
+    """The translation key of a failed probe of ``unit``."""
+    return reason if reason == "unknown" else f"{unit}{reason}"
+
+
 async def _async_identify_wallbox(
     hass: HomeAssistant,
     data: dict[str, Any],
@@ -152,22 +184,15 @@ async def _async_identify_wallbox(
 ) -> str | None:
     """Return the wallbox's serial number, or fill in the errors."""
     params = ModbusTcpParams(host=data[CONF_HOST], port=data[CONF_PORT])
-    try:
-        async with async_get_temporary_unit(hass, params, data[CONF_UNIT_ID]) as unit:
-            wallbox = CfosWallbox(unit)
-            await wallbox.async_ensure_setup()
-    except UnsupportedDeviceError:
-        errors["base"] = "not_cfos"
-    except (ModbusError, HomeAssistantError) as err:
-        errors["base"] = "cannot_connect"
-        placeholders["error"] = str(err)
-    except Exception:
-        _LOGGER.exception("Unexpected error identifying the wallbox")
-        errors["base"] = "unknown"
-    else:
-        if serial := wallbox.serial_number:
-            return serial
-        errors["base"] = "not_cfos"  # nothing to tell this controller apart by
+    wallbox = await _async_probe(
+        hass, CfosWallbox, params, data[CONF_UNIT_ID], placeholders
+    )
+    if isinstance(wallbox, str):
+        errors["base"] = wallbox
+        return None
+    if serial := wallbox.serial_number:
+        return serial
+    errors["base"] = "not_found"  # nothing to tell this controller apart by
     return None
 
 
@@ -182,18 +207,34 @@ async def _async_check_charging_manager(
     if not options[CONF_CHARGING_MANAGER]:
         return
     params = ModbusTcpParams(host=host, port=options[CONF_CHARGING_MANAGER_PORT])
-    unit_id = options[CONF_CHARGING_MANAGER_UNIT_ID]
-    try:
-        async with async_get_temporary_unit(hass, params, unit_id) as unit:
-            await CfosChargingManager(unit).async_ensure_setup()
-    except UnsupportedDeviceError:
-        errors["base"] = "charging_manager_not_found"
-    except (ModbusError, HomeAssistantError) as err:
-        errors["base"] = "charging_manager_cannot_connect"
-        placeholders["error"] = str(err)
-    except Exception:
-        _LOGGER.exception("Unexpected error looking for the Charging Manager")
-        errors["base"] = "unknown"
+    result = await _async_probe(
+        hass,
+        CfosChargingManager,
+        params,
+        options[CONF_CHARGING_MANAGER_UNIT_ID],
+        placeholders,
+    )
+    if isinstance(result, str):
+        errors["base"] = _error("charging_manager_", result)
+
+
+async def _async_check_s0_meters(
+    hass: HomeAssistant,
+    host: str,
+    numbers: Iterable[str],
+    errors: dict[str, str],
+    placeholders: dict[str, str],
+) -> None:
+    """Make sure each of the S0 meters answers, or fill in the errors."""
+    for number in sorted(int(n) for n in numbers):
+        params = ModbusTcpParams(host=host, port=S0_METER_PORTS[number])
+        result = await _async_probe(
+            hass, CfosS0Meter, params, S0_METER_UNIT_IDS[number], placeholders
+        )
+        if isinstance(result, str):
+            errors["base"] = _error("s0_meter_", result)
+            placeholders["number"] = str(number)
+            return
 
 
 class CfosPowerBrainConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -282,13 +323,16 @@ class CfosOptionsFlow(OptionsFlowWithReload):
         errors: dict[str, str] = {}
         placeholders: dict[str, str] = {}
         if user_input is not None:
-            await _async_check_charging_manager(
-                self.hass,
-                self.config_entry.data[CONF_HOST],
-                user_input,
-                errors,
-                placeholders,
+            host = self.config_entry.data[CONF_HOST]
+            # Meters already on keep their options even while they do not answer.
+            added = set(user_input[CONF_S0_METERS]) - set(
+                self.config_entry.options.get(CONF_S0_METERS, [])
             )
+            await _async_check_s0_meters(self.hass, host, added, errors, placeholders)
+            if not errors:
+                await _async_check_charging_manager(
+                    self.hass, host, user_input, errors, placeholders
+                )
             if not errors:
                 # Hidden fields are left out of the input: keep what they held,
                 # so the Charging Manager's port and ID survive switching it off.
