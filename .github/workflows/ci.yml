@@ -8,7 +8,7 @@ on:
     branches:
       - main
   schedule:
-    # Weekly, to catch new hassfest and HACS checks between changes.
+    # Weekly: new hassfest and HACS checks, and the Home Assistant beta.
     - cron: "0 3 * * 1"
   workflow_dispatch:
 
@@ -227,8 +227,8 @@ jobs:
           persist-credentials: false
 
       - name: Check the quality scale
-        # Bronze, Silver and strict-typing; hassfest skips this for custom
-        # integrations.
+        # The target tiers, and hassfest's checks of every rule marked done;
+        # hassfest itself skips them for custom integrations.
         run: uv run python script/check_quality_scale.py home-assistant-core
 
   version:
