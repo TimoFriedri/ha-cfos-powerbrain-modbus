@@ -21,7 +21,7 @@ rules:
     comment: The charging point's connection is data, changed by reconfigure. The polling interval, the S0 meters and the Charging Manager (with its port and Modbus ID) are options; setup asks for the interval and the Charging Manager and stores them as options. Every field has a data_description.
   config-flow-test-coverage:
     status: done
-    comment: 100 % of config_flow.py, including reconfigure, options and the Charging Manager probe in both; every error is followed by a successful retry.
+    comment: 100 % of config_flow.py, including reconfigure, options and the probes of the Charging Manager and the S0 meters; every error is followed by a successful retry.
   dependency-transparency:
     status: exempt
     comment: No requirements of its own. modbus-connection comes with the modbus integration; the device library is vendored in this repository.
@@ -44,7 +44,7 @@ rules:
   test-before-configure: done
   test-before-setup:
     status: done
-    comment: The charging point's first refresh raises ConfigEntryNotReady, or ConfigEntryError for a device that is not a cFos one. The optional S0 meters and Charging Manager continue setup and come up once they answer.
+    comment: The charging point's first refresh raises ConfigEntryNotReady, or ConfigEntryError for a device that is not a cFos one or not this entry's wallbox. The optional S0 meters and Charging Manager continue setup and come up once they answer.
   unique-config-entry: done
 
   # Silver
@@ -75,7 +75,7 @@ rules:
     comment: Modbus TCP has no credentials.
   test-coverage:
     status: done
-    comment: Every module, the device library included, is above 95 %.
+    comment: Every module, the device library included, is above 95 %, branches included.
 
   # Gold
   devices:
