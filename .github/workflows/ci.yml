@@ -65,6 +65,7 @@ jobs:
               - custom_components/**
               - tests/**
               - script/check_coverage.py
+              - script/modbus_requirements.py
             library:
               - *workflow
               - .python-version
@@ -111,11 +112,17 @@ jobs:
         run: uv run mypy
 
   test:
-    name: Integration tests
+    # The pinned Home Assistant and its latest release on every run; the beta
+    # too on the weekly run, to warn of a break before it is released.
+    name: Integration tests on Home Assistant ${{ matrix.home-assistant }}
     needs: changes
     if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        home-assistant: ${{ fromJSON(github.event_name == 'schedule' && '["pinned", "latest", "beta"]' || '["pinned", "latest"]') }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -130,12 +137,21 @@ jobs:
       - name: Install requirements
         run: uv sync --locked
 
+      - name: Upgrade to Home Assistant ${{ matrix.home-assistant }}
+        if: matrix.home-assistant != 'pinned'
+        env:
+          PRERELEASE: ${{ matrix.home-assistant == 'beta' && 'allow' || 'disallow' }}
+        run: |
+          uv pip install --upgrade --prerelease "$PRERELEASE" pytest-homeassistant
+          uv pip install $(uv run --no-sync python script/modbus_requirements.py)
+
       - name: Pytest
-        run: uv run pytest --cov --cov-report=term-missing --cov-report=json
+        run: uv run --no-sync pytest --cov --cov-report=term-missing --cov-report=json
 
       - name: Coverage per module
         # Silver test-coverage and Bronze config-flow-test-coverage.
-        run: uv run python script/check_coverage.py
+        if: matrix.home-assistant == 'pinned'
+        run: uv run --no-sync python script/check_coverage.py
 
   library:
     # The oldest modbus-connection a supported Home Assistant ships, and the newest.

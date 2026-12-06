@@ -65,7 +65,7 @@ uv run python script/check_quality_scale.py ../home-assistant-core
 | Job | Checks |
 | --- | --- |
 | Lint and type-check | ruff, ruff format, mypy |
-| Integration tests | pytest; every module above 95 % coverage, `config_flow.py` 100 % (`script/check_coverage.py`) |
+| Integration tests | pytest on the pinned and the latest Home Assistant, weekly also the beta; on the pinned, every module above 95 % coverage (branches included), `config_flow.py` 100 % (`script/check_coverage.py`) |
 | Device library | library tests on the oldest and newest supported `modbus-connection` |
 | Quality scale | `script/check_quality_scale.py`: target rules done or exempt, hassfest's rule checks |
 | Version | `script/check_version.py`, see [releases](#commits-and-releases) |
