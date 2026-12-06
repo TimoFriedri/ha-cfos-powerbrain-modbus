@@ -117,6 +117,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CfosConfigEntry) -> None
         runtime_data.charging_manager = await _async_setup_charging_manager(
             hass, entry, serial, interval
         )
+    _async_remove_stale_devices(hass, entry)
 
     entry.runtime_data = runtime_data
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -205,6 +206,41 @@ async def _async_setup_charging_manager(
         ),
         unique_id_prefix=f"{serial}_charging_manager",
     )
+
+
+def _device_identifiers(entry: CfosConfigEntry) -> set[tuple[str, str]]:
+    """The identifiers of the devices the entry provides with its options."""
+    serial = entry.unique_id
+    assert serial is not None
+    identifiers = {(DOMAIN, serial)}
+    identifiers |= {
+        (DOMAIN, f"{serial}_s0_{number}")
+        for number in entry.options.get(CONF_S0_METERS, [])
+    }
+    if entry.options.get(CONF_CHARGING_MANAGER):
+        identifiers.add((DOMAIN, f"{serial}_charging_manager"))
+    return identifiers
+
+
+@callback
+def _async_remove_stale_devices(hass: HomeAssistant, entry: CfosConfigEntry) -> None:
+    """Remove the devices, with their entities, of units switched off."""
+    registry = dr.async_get(hass)
+    current = _device_identifiers(entry)
+    devices: list[dr.AnyDeviceEntry] = [
+        *dr.async_entries_for_config_entry(registry, entry.entry_id),
+        *dr.async_child_entries_for_config_entry(registry, entry.entry_id),
+    ]
+    for device in devices:
+        if not device.identifiers & current:
+            registry.async_remove_device(device.id)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: CfosConfigEntry, device: dr.AnyDeviceEntry
+) -> bool:
+    """Let a device be deleted in the UI once the entry no longer provides it."""
+    return not device.identifiers & _device_identifiers(entry)
 
 
 def _configuration_url(entry: CfosConfigEntry) -> str:

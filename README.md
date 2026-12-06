@@ -66,6 +66,7 @@ Manager** (load management, solar surplus charging, charging rules).
 - **Options** (gear on the entry): polling interval; **S0 meters** 1 and 2 as
   devices below the wallbox; the Charging Manager fields above. Settings, the
   controller temperature and the restart counter are read every 5 minutes.
+  Switching a unit off removes its device and entities.
 - Runs side by side with the HTTP-API-based
   [`powerbrain` integration][rest-integration] (another domain).
 

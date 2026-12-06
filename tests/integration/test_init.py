@@ -19,7 +19,14 @@ from homeassistant.const import CONF_HOST, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from custom_components.cfos_powerbrain.const import CONF_S0_METERS, DOMAIN
+from custom_components.cfos_powerbrain import async_remove_config_entry_device
+from custom_components.cfos_powerbrain.const import (
+    CONF_CHARGING_MANAGER,
+    CONF_CHARGING_MANAGER_PORT,
+    CONF_CHARGING_MANAGER_UNIT_ID,
+    CONF_S0_METERS,
+    DOMAIN,
+)
 from tests.integration.conftest import ENTRY_DATA, ReopenableMockConnection, poll
 from tests.registers import SERIAL, ascii_words
 
@@ -282,6 +289,71 @@ async def test_s0_meter_of_0_5_becomes_a_child_device(
     assert meter.id == old_meter.id  # device automations keep working
     assert meter.parent_device_id == wallbox.id
     assert hass.states.get("sensor.s0_meter_1_power").state == "3000"
+
+
+async def test_switched_off_units_lose_their_devices(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_modbus: dict[int, MockModbusConnection],
+    device_registry: dr.DeviceRegistry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """S0 meter 2 and the Charging Manager switched off: their devices go."""
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        config_entry,
+        options={
+            CONF_S0_METERS: ["1", "2"],
+            CONF_CHARGING_MANAGER: True,
+            CONF_CHARGING_MANAGER_PORT: 502,
+            CONF_CHARGING_MANAGER_UNIT_ID: 1,
+        },
+    )
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    meter_2 = device_registry.async_get_child_device_by_identifier(
+        (DOMAIN, f"{SERIAL}_s0_2"), config_entry.entry_id
+    )
+    assert meter_2 is not None
+    assert entity_registry.async_get_entity_id("sensor", DOMAIN, f"{SERIAL}_s0_2_power")
+
+    hass.config_entries.async_update_entry(
+        config_entry, options={CONF_S0_METERS: ["1"], CONF_CHARGING_MANAGER: False}
+    )
+    await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert device_registry.async_get(meter_2.id) is None
+    assert not entity_registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{SERIAL}_s0_2_power"
+    )
+    assert device_registry.async_get_child_device_by_identifier(
+        (DOMAIN, f"{SERIAL}_s0_1"), config_entry.entry_id
+    )
+    assert not device_registry.async_get_device_by_identifier(
+        (DOMAIN, f"{SERIAL}_charging_manager"), config_entry.entry_id
+    )
+    assert device_registry.async_get_device_by_identifier(
+        (DOMAIN, SERIAL), config_entry.entry_id
+    )
+
+
+async def test_only_devices_no_longer_provided_can_be_deleted(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    wallbox = device_registry.async_get_device_by_identifier(
+        (DOMAIN, SERIAL), init_integration.entry_id
+    )
+    stale = device_registry.async_get_or_create(
+        config_entry_id=init_integration.entry_id,
+        identifiers={(DOMAIN, f"{SERIAL}_charging_manager")},
+    )
+    assert wallbox is not None
+
+    assert not await async_remove_config_entry_device(hass, init_integration, wallbox)
+    assert await async_remove_config_entry_device(hass, init_integration, stale)
 
 
 async def test_unanswering_s0_meter_does_not_block_setup(
