@@ -218,6 +218,26 @@ async def test_flash_settings_skip_unchanged_writes(
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
+async def test_flash_setting_compared_with_the_device(
+    hass: HomeAssistant, evse: MockModbusUnit
+) -> None:
+    """Changed on the device since the last poll: setting the old value writes."""
+    entity_id = "number.cfos_power_brain_wallbox_default_charging_current_limit"
+    evse.holding[8081] = 100  # 10 A, set elsewhere; Home Assistant still shows 16
+    assert hass.states.get(entity_id).state == "16.0"
+    writes = record_writes(evse)
+
+    await hass.services.async_call(
+        "number",
+        SERVICE_SET_VALUE,
+        {ATTR_ENTITY_ID: entity_id, ATTR_VALUE: 16.0},
+        blocking=True,
+    )
+
+    assert writes == [(8081, [160])]
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
 async def test_rejected_value(hass: HomeAssistant, evse: MockModbusUnit) -> None:
     writes = record_writes(evse)
 
