@@ -110,7 +110,7 @@ Modbus slave ID 1, port 4701; per cFos'
 | 8090 | Cable current rating | diagnostic | read-only | |
 | 8091 | Cable current override | config, disabled | volatile | 0 (off) or 6–32 A, at most the cable's rating |
 | 8092 | Charging state | sensor (enum) | read-only | waiting, vehicle connected, charging, charging (ventilation), no power, error, DC sensor error |
-| 8092 | Vehicle connected, Charging, Problem | binary sensor, derived | read-only | from the charging state |
+| 8092 | Vehicle connected, Charging, Problem | binary sensor, derived | read-only | from the charging state; Vehicle connected is unknown during a fault |
 | 8093 | Charging current limit | number | volatile | 6–32 A in 0.1 A steps |
 | 8094 | Charging enabled | switch | volatile | |
 | 8095 | Signaled charging current | sensor | read-only | current signaled to the vehicle |

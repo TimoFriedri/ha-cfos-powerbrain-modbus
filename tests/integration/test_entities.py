@@ -21,6 +21,7 @@ from homeassistant.const import (
     SERVICE_TURN_ON,
     STATE_OFF,
     STATE_ON,
+    STATE_UNKNOWN,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -299,6 +300,29 @@ async def test_session_energy(
     evse.holding[8058] = words(1_234_567 + 1600 + 250, 4)
     await poll(hass, freezer)
     assert hass.states.get(entity_id).state == "0.25"
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_session_energy_through_a_fault(
+    hass: HomeAssistant, evse: MockModbusUnit, freezer: FrozenDateTimeFactory
+) -> None:
+    """One poll in an error state does not end the session."""
+    entity_id = "sensor.cfos_power_brain_wallbox_session_energy"
+    plug = "binary_sensor.cfos_power_brain_wallbox_vehicle_connected"
+    evse.holding[8058] = words(1_234_567 + 1500, 4)
+    await poll(hass, freezer)
+    assert hass.states.get(entity_id).state == "1.5"
+
+    evse.holding[8092] = 5  # F: error
+    await poll(hass, freezer)
+    assert hass.states.get(plug).state == STATE_UNKNOWN
+    assert hass.states.get(entity_id).state == "1.5"
+
+    evse.holding[8092] = 2  # charging again
+    evse.holding[8058] = words(1_234_567 + 1700, 4)
+    await poll(hass, freezer)
+    assert hass.states.get(plug).state == STATE_ON
+    assert hass.states.get(entity_id).state == "1.7"
 
 
 @pytest.mark.usefixtures("init_integration")

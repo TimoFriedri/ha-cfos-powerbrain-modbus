@@ -30,8 +30,10 @@ class ChargePilotState(IntEnum):
     """The DC residual current sensor reports a fault."""
 
     @property
-    def vehicle_connected(self) -> bool:
-        """Whether a vehicle is plugged in."""
+    def vehicle_connected(self) -> bool | None:
+        """Whether a vehicle is plugged in; unknown while the pilot reports a fault."""
+        if self in _PROBLEM:
+            return None
         return self in _CONNECTED
 
     @property
