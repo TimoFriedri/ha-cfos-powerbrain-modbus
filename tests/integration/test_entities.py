@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from freezegun.api import FrozenDateTimeFactory
 from modbus_connection import ModbusTimeoutError
 from modbus_connection.mock import MockModbusConnection, MockModbusUnit
@@ -317,3 +319,27 @@ async def test_total_energy_ignores_glitch(
     evse.holding[8058] = words(1_240_000, 4)
     await poll(hass, freezer)
     assert hass.states.get(entity_id).state == "1240.0"
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_total_takes_a_lasting_lower_reading(
+    hass: HomeAssistant,
+    evse: MockModbusUnit,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A replaced meter reads a little lower for good: the total follows."""
+    caplog.set_level(logging.INFO)
+    entity_id = "sensor.cfos_power_brain_wallbox_total_energy"
+
+    for wh, expected in (
+        (1_234_000, "1234.567"),  # the first and second poll below: a dip
+        (1_234_100, "1234.567"),
+        (1_234_200, "1234.2"),  # the third in a row: the new total
+        (1_234_300, "1234.3"),
+    ):
+        evse.holding[8058] = words(wh, 4)
+        await poll(hass, freezer)
+        assert hass.states.get(entity_id).state == expected, wh
+
+    assert caplog.text.count("for 3 polls; taking 1234200") == 1

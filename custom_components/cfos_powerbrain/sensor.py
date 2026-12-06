@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from decimal import Decimal
+import logging
 from operator import attrgetter
 from typing import Any, Self, override
 
@@ -48,6 +49,11 @@ from .coordinator import CfosConfigEntry, CfosUnitData
 from .entity import CfosEntity, CfosEntityDescription, supported_entities
 
 PARALLEL_UPDATES = 0
+
+_LOGGER = logging.getLogger(__name__)
+
+DIP_POLLS = 3
+"""Polls in a row a total may read lower before that becomes the new total."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -386,11 +392,15 @@ class CfosDerivedSensor[DeviceT: CfosDevice](CfosSensor[DeviceT]):
 
 
 class CfosTotalSensor[DeviceT: CfosDevice](CfosDerivedSensor[DeviceT]):
-    """A counter that ignores a reading just below the last one.
+    """A counter that ignores a brief dip just below the last reading.
 
     Meters briefly report a little less now and then; a total_increasing
-    sensor that goes down makes Home Assistant warn about it.
+    sensor that goes down makes Home Assistant warn about it. A lower reading
+    that lasts, e.g. after the meter was replaced, becomes the new total
+    after ``DIP_POLLS`` polls.
     """
+
+    _dips = 0
 
     @override
     async def async_added_to_hass(self) -> None:
@@ -406,7 +416,17 @@ class CfosTotalSensor[DeviceT: CfosDevice](CfosDerivedSensor[DeviceT]):
             return
         last = self._attr_native_value
         if isinstance(last, int | float) and last * 0.99 <= value < last:
-            return
+            self._dips += 1
+            if self._dips < DIP_POLLS:
+                return
+            _LOGGER.info(
+                "%s has read below its last total %s for %s polls; taking %s",
+                self.entity_id,
+                last,
+                DIP_POLLS,
+                value,
+            )
+        self._dips = 0
         self._attr_native_value = value
 
 

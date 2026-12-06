@@ -121,8 +121,9 @@ Modbus slave ID 1, port 4701; per cFos'
 
 - Energy totals: unavailable while the wallbox cannot be read. A reading of
   0 Wh, which the controller reports briefly after it starts, keeps the last
-  total. A reading less than 1 % below the last total is ignored too, so the
-  total stays until the counter passes it again.
+  total. A reading less than 1 % below the last total is ignored as a dip;
+  one that stays lower for three polls in a row becomes the new total, e.g.
+  after a meter was replaced.
 
 ### S0 meters
 
