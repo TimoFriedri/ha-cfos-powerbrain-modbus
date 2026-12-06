@@ -208,3 +208,24 @@ def test_before_setup(mock_modbus_unit: MockModbusUnit) -> None:
 
     assert list(cm.private_registers) == []
     assert cm.summary() == {"firmware": None}
+
+
+async def test_unreadable_variables_are_logged(
+    mock_modbus_unit: MockModbusUnit, caplog: pytest.LogCaptureFixture
+) -> None:
+    mock_modbus_unit.holding.update(charging_manager(variables=("bad\x01name",)))
+    await CfosChargingManager(mock_modbus_unit).async_update()
+
+    assert "fit no known layout" in caplog.text
+
+
+async def test_fewer_meter_models_are_logged(
+    mock_modbus_unit: MockModbusUnit, caplog: pytest.LogCaptureFixture
+) -> None:
+    mock_modbus_unit.holding.update(charging_manager(meters=5))
+    cm = CfosChargingManager(mock_modbus_unit)
+    await cm.async_update()
+
+    assert "has 5 meter models instead of 7" in caplog.text
+    assert cm.wallbox_available is None
+    assert cm.fault is None

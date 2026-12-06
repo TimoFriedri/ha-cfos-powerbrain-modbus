@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
+import logging
 from typing import TYPE_CHECKING, Any, override
 
 from modbus_connection.model import Device, Raw, UpdateReport, read_optional
@@ -16,6 +17,9 @@ from .s0_meter import S0MeterReadings, S0MeterSettings
 
 if TYPE_CHECKING:
     from modbus_connection import ModbusUnit
+
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class UnsupportedDeviceError(Exception):
@@ -147,6 +151,11 @@ class CfosWallbox(PowerBrainUnit):
         if self.status.has_meter:
             self.meter = EvseMeter(self.modbus_unit)
         self.health = await read_optional(EvseHealth(self.modbus_unit))
+        _LOGGER.debug(
+            "Wallbox: meter %s, health block %s",
+            "attached" if self.meter else "not attached",
+            "served" if self.health else "not served",
+        )
 
     async def async_set_phase_relay(self, relay: PhaseRelay) -> None:
         """Charge on one or three phases (volatile)."""

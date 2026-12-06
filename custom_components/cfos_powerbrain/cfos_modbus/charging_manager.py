@@ -12,6 +12,7 @@ discovered by scanning the model chain.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Any, Final, override
 
 from modbus_connection.model import Component, FloatField, float32 as scaled_float32
@@ -31,6 +32,8 @@ from .validators import float32 as float32_value, in_range
 if TYPE_CHECKING:
     from modbus_connection import ModbusUnit
     from modbus_connection.model.sunspec import SunSpecModel, SunSpecModels
+
+_LOGGER = logging.getLogger(__name__)
 
 SUNSPEC_BASE_ADDRESS: Final = 40000
 DEFAULT_CHARGING_MANAGER_PORT: Final = 502
@@ -231,6 +234,11 @@ async def _async_variables(
             for start in range(0, model.length, stride)
         ):
             return component(unit, model)
+    _LOGGER.warning(
+        "The Charging Manager's %s registers of variables fit no known layout: "
+        "a name that is empty or not printable ASCII? The variables are left out",
+        model.length,
+    )
     return None
 
 
@@ -311,8 +319,20 @@ class CfosChargingManager(CfosDevice):
             raise UnsupportedDeviceError("The SunSpec server has no common model")
         self.common = CmCommon(unit, common)
         await self.common.async_update()
+        _LOGGER.debug(
+            "Charging Manager models: %s",
+            ", ".join(f"{m.model_id}@{m.address}" for m in models.chain),
+        )
 
-        for name, meter in zip(METERS, models.get(METER_MODEL, []), strict=False):
+        meters = models.get(METER_MODEL, [])
+        if len(meters) != len(METERS):
+            _LOGGER.warning(
+                "The Charging Manager has %s meter models instead of %s; "
+                "the values are placed in cFos' documented order",
+                len(meters),
+                len(METERS),
+            )
+        for name, meter in zip(METERS, meters, strict=False):
             setattr(self, name, CmMeter(unit, meter))
         if (parameters := models.first(PARAMETERS_MODEL)) is not None:
             if parameters.length >= 14:
