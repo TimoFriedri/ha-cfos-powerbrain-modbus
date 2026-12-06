@@ -155,7 +155,8 @@ firmware.
 | --- | --- | --- | --- | --- | --- |
 | 40098 | 213 (1st), 28 | Grid demand | sensor | read-only | |
 | 40074–40079 | 213 (1st), 4–8 | Grid current L1, L2, L3 | sensor, disabled | read-only | |
-| 40130, 40138 | 213 (1st), 60, 68 | Grid energy exported, imported | sensor, disabled | read-only | |
+| 40130 | 213 (1st), 60 | Grid energy exported | sensor, disabled | read-only | |
+| 40138 | 213 (1st), 68 | Grid energy imported | sensor, disabled | read-only | |
 | 40224 | 213 (2nd), 28 | Total consumers | sensor | read-only | |
 | 40350 | 213 (3rd), 28 | Total producers | sensor | read-only | |
 | 40476 | 213 (4th), 28 | PV surplus | sensor | read-only | |
