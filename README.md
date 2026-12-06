@@ -53,14 +53,9 @@ Results on other hardware are welcome as an [issue][issues].
 
 ## Installation
 
-**Marketplace** (**Settings → Marketplace**):
-
-1. Open the integration with the Marketplace button above. Until it is in the
-   Marketplace catalog, the Marketplace adds it as a custom repository first,
-   which needs its GitHub connection. Or add
-   `https://github.com/TimoFriedri/ha-cfos-powerbrain-modbus` as a custom
-   repository of the type **Integration**.
-2. Install **cFos Power Brain Wallbox (Modbus)**; it loads without a restart.
+**Marketplace:** open it with the Marketplace button above, or find **cFos
+Power Brain Wallbox (Modbus)** under **Settings → Marketplace**, and install
+it; it loads without a restart.
 
 **Manual:** copy `custom_components/cfos_powerbrain` into the
 `custom_components` folder of your configuration and restart.

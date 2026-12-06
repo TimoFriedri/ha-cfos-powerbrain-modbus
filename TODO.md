@@ -1,16 +1,14 @@
 # To do
 
-## Marketplace catalog
+## Marketplace
 
-Until the repository is in [hacs/default](https://github.com/hacs/default),
-users add it as a custom repository
-([guide](https://contributors.home-assistant.io/marketplace/guides/catalog/)).
+- [ ] Check the icon before installation; the catalog lists the integration
+      since hacs/default#13875.
 
-- [ ] Wait for the review of
-      [hacs/default#13875](https://github.com/hacs/default/pull/13875); it can
-      take months. Keep "Allow edits by maintainers" on.
-- [ ] Once in the catalog, check the icon before installation. The installed
-      integration already shows it (`brand/`).
+## Review
+
+- [ ] The larger items of [#9](https://github.com/TimoFriedri/ha-cfos-powerbrain-modbus/issues/9).
+      3.5 and 6.1 need a diagnostics download from real hardware.
 
 ## Before Home Assistant 2027.11
 
