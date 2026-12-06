@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
@@ -312,8 +313,6 @@ def _variable_sensors(
     sensors: list[CfosSensor[CfosChargingManager]] = []
     keys: set[str] = set()
     for index, name in enumerate(manager.device.variable_names):
-        if not name:
-            continue
         key = f"variable_{slugify(name)}"
         if key in keys:
             key = f"{key}_{index + 1}"
@@ -386,9 +385,9 @@ class CfosDerivedSensor[DeviceT: CfosDevice](CfosSensor[DeviceT]):
         self._process_data()
         super()._handle_coordinator_update()
 
+    @abstractmethod
     def _process_data(self) -> None:
         """Take the value from the most recent poll."""
-        raise NotImplementedError
 
 
 class CfosTotalSensor[DeviceT: CfosDevice](CfosDerivedSensor[DeviceT]):

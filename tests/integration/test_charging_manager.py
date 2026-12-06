@@ -492,6 +492,9 @@ async def test_server_off_at_startup(
     assert hass.states.get("sensor.cfos_power_brain_wallbox_power").state == "7360"
     assert hass.states.get("sensor.cfos_charging_manager_grid_demand") is None
 
+    await poll(hass, freezer)  # still not answering: nothing to set up yet
+    assert hass.states.get("sensor.cfos_charging_manager_grid_demand") is None
+
     undo()
     await poll(hass, freezer)
     await hass.async_block_till_done()

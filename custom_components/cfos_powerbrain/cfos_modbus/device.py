@@ -42,9 +42,9 @@ class CfosDevice(Device, ABC):
         """Firmware version of the device."""
 
     @property
+    @abstractmethod
     def private_registers(self) -> Iterable[int]:
         """Registers that identify the owner, for redacting a raw dump."""
-        return ()
 
     def redact(self, raw: Raw) -> dict[str, dict[int, int | bool | str]]:
         """A copy of a raw dump with the registers that identify the owner masked."""

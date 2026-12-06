@@ -34,6 +34,7 @@ pythonpath = ["."]
 
 [tool.coverage.run]
 source = ["custom_components/cfos_powerbrain"]
+branch = true
 
 [tool.ruff]
 target-version = "py314"

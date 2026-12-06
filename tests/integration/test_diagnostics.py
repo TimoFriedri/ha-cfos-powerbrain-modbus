@@ -121,3 +121,27 @@ async def test_diagnostics_after_a_failed_poll(
     meter = result["s0_meters"]["1"]["readings"]
     assert meter["last_update_success"] is True
     assert meter["last_successful_poll"]["updated"] == ["readings"]
+
+
+async def test_session_energy_from_an_unknown_stored_shape(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_modbus: dict[int, MockModbusConnection],
+) -> None:
+    """Stored data of another shape is not used: the session starts afresh."""
+    mock_restore_cache_with_extra_data(
+        hass,
+        [
+            (
+                State("sensor.cfos_power_brain_wallbox_session_energy", "1.9"),
+                {"native_value": 1.9},
+            )
+        ],
+    )
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert (
+        hass.states.get("sensor.cfos_power_brain_wallbox_session_energy").state == "0.0"
+    )

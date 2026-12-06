@@ -9,6 +9,7 @@ import pytest
 from cfos_modbus import (
     CfosWallbox,
     ChargePilotState,
+    EvseMeter,
     PhaseRelay,
     S0Inputs,
     UnsupportedDeviceError,
@@ -287,3 +288,14 @@ async def test_raw_dump_covers_identity(unit: MockModbusUnit) -> None:
     assert raw["holding"][8001] == 0xCF05
     assert raw["holding"][8092] == 2
     assert 8058 in raw["holding"]
+
+
+async def test_raw_dump_of_some_components(unit: MockModbusUnit) -> None:
+    raw = await CfosWallbox(unit).async_read_raw(["status"])
+
+    assert raw["holding"][8092] == 2
+    assert 8058 not in raw["holding"]
+
+
+def test_active_phases_before_a_read(unit: MockModbusUnit) -> None:
+    assert EvseMeter(unit).active_phases is None
