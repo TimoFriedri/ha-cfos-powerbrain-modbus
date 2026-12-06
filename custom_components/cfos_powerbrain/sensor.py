@@ -42,6 +42,7 @@ from .cfos_modbus import (
     EvseMeter,
     EvseStatus,
     S0MeterReadings,
+    find_variable,
 )
 from .coordinator import CfosConfigEntry, CfosUnitData
 from .entity import CfosEntity, CfosEntityDescription, supported_entities
@@ -317,20 +318,20 @@ def _variable_sensors(
             translation_placeholders={"name": name},
             component="variables",
             state_class=SensorStateClass.MEASUREMENT,
-            value_fn=_variable_value(index),
+            value_fn=_variable_value(name),
         )
         sensors.append(CfosSensor(manager, description))
     return sensors
 
 
 def _variable_value(
-    index: int,
+    name: str,
 ) -> Callable[[CmVariables | CmVariablesLongName], StateType]:
-    """Read the value of the variable at ``index``."""
+    """Read the value of the variable called ``name``, wherever it is now."""
 
     def value(variables: CmVariables | CmVariablesLongName) -> StateType:
-        result: StateType = variables.variables[index].value
-        return result
+        variable = find_variable(variables, name)
+        return None if variable is None else variable.value
 
     return value
 

@@ -29,6 +29,7 @@ from homeassistant.const import (
     STATE_OFF,
     STATE_ON,
     STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -46,6 +47,7 @@ from tests.integration.conftest import ENTRY_DATA, poll
 from tests.registers import (
     CM_SERIAL,
     SERIAL,
+    ascii_words,
     charging_manager,
     float_words,
     record_writes,
@@ -240,6 +242,28 @@ async def test_states(hass: HomeAssistant) -> None:
     # Flags and the flash-backed parameters wait to be enabled.
     assert hass.states.get("switch.cfos_charging_manager_flag_3") is None
     assert hass.states.get("number.cfos_charging_manager_maximum_total_current") is None
+
+
+@pytest.mark.usefixtures("init_with_manager")
+async def test_variables_are_read_by_name(
+    hass: HomeAssistant, manager_unit: MockModbusUnit, freezer: FrozenDateTimeFactory
+) -> None:
+    """Two variables renamed in place: each sensor follows its name."""
+    manager_unit.holding[41006] = ascii_words("night_rate", 20)
+    manager_unit.holding[41028] = ascii_words("pv_mode", 20)
+    await poll(hass, freezer)
+
+    pv_mode = hass.states.get("sensor.cfos_charging_manager_variable_pv_mode")
+    night_rate = hass.states.get("sensor.cfos_charging_manager_variable_night_rate")
+    assert pv_mode is not None and night_rate is not None
+    assert float(pv_mode.state) == 2  # the second variable is called pv_mode now
+    assert float(night_rate.state) == 1
+
+    manager_unit.holding[41028] = ascii_words("other", 20)  # pv_mode is gone
+    await poll(hass, freezer)
+    pv_mode = hass.states.get("sensor.cfos_charging_manager_variable_pv_mode")
+    assert pv_mode is not None
+    assert pv_mode.state == STATE_UNKNOWN
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_with_manager")

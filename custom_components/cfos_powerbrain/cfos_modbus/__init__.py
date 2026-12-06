@@ -19,6 +19,7 @@ from .charging_manager import (
     CmParameters,
     CmVariables,
     CmVariablesLongName,
+    find_variable,
 )
 from .const import (
     DEFAULT_EVSE_PORT,
@@ -80,4 +81,5 @@ __all__ = [
     "S0MeterSettings",
     "S0Phases",
     "UnsupportedDeviceError",
+    "find_variable",
 ]

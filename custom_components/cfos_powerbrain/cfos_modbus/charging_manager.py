@@ -187,6 +187,13 @@ class CmVariablesLongName(SunSpecComponent):
     variables = model_length_group(CmVariableLongName, start=2, stride=23)
 
 
+def find_variable(
+    variables: CmVariables | CmVariablesLongName, name: str
+) -> CmVariable | CmVariableLongName | None:
+    """The first variable called ``name``; names match exactly, case included."""
+    return next((v for v in variables.variables if v.name == name), None)
+
+
 def _is_name(words: list[int]) -> bool:
     """Whether registers hold a non-empty, printable, NUL-padded ASCII name."""
     raw = b"".join(word.to_bytes(2, "big") for word in words)
@@ -330,9 +337,9 @@ class CfosChargingManager(CfosDevice):
 
         Raises ``KeyError`` if the Charging Manager has no variable ``name``.
         """
-        if self.variables is not None:
-            for variable in self.variables.variables:
-                if variable.name == name:
-                    await variable.write("value", value)
-                    return
-        raise KeyError(name)
+        if (
+            self.variables is None
+            or (variable := find_variable(self.variables, name)) is None
+        ):
+            raise KeyError(name)
+        await variable.write("value", value)
