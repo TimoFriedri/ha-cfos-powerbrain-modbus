@@ -422,7 +422,7 @@ async def test_set_variable_write_fails(
 ) -> None:
     manager_unit.fail_requests(ModbusConnectionError("gone"))
 
-    with pytest.raises(HomeAssistantError, match="Writing to the wallbox failed"):
+    with pytest.raises(HomeAssistantError, match="Writing failed: gone"):
         await hass.services.async_call(
             DOMAIN,
             "set_charging_manager_variable",

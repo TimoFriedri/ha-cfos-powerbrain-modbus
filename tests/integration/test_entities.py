@@ -285,7 +285,7 @@ async def test_fail_safe_timeout_shorter_than_a_minute_is_rejected(
 async def test_failed_write(hass: HomeAssistant, evse: MockModbusUnit) -> None:
     evse.fail_write(8094, ModbusTimeoutError("no answer"))
 
-    with pytest.raises(HomeAssistantError, match="Writing to the wallbox failed"):
+    with pytest.raises(HomeAssistantError, match="Writing failed: no answer"):
         await hass.services.async_call(
             "switch",
             SERVICE_TURN_OFF,

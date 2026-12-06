@@ -242,16 +242,16 @@
       "message": "Der Charging Manager ist für {title} nicht aktiviert. In den Optionen der Integration aktivieren."
     },
     "communication_error": {
-      "message": "Fehler bei der Kommunikation mit der Wallbox: {error}"
+      "message": "Kommunikation fehlgeschlagen: {error}"
     },
     "invalid_value": {
-      "message": "Die Wallbox akzeptiert diesen Wert nicht: {error}"
+      "message": "Das Gerät akzeptiert diesen Wert nicht: {error}"
     },
     "models_moved": {
       "message": "Die SunSpec-Modelle des Charging Managers haben sich verschoben; wird neu eingerichtet."
     },
     "no_component_answered": {
-      "message": "Die Wallbox hat auf keine Registerabfrage geantwortet."
+      "message": "Keine Registerabfrage wurde beantwortet."
     },
     "other_wallbox": {
       "message": "Unter dieser Adresse antwortet ein anderer cFos-Controller: Seriennummer {found} statt {expected}. Mit „Neu konfigurieren“ die Adresse dieser Wallbox einstellen."
@@ -266,7 +266,7 @@
       "message": "Das Gerät meldet sich nicht als cFos Power Brain Wallbox oder Controller."
     },
     "write_failed": {
-      "message": "Schreiben an die Wallbox fehlgeschlagen: {error}"
+      "message": "Schreiben fehlgeschlagen: {error}"
     }
   },
   "options": {
