@@ -247,6 +247,18 @@
     "invalid_value": {
       "message": "The device does not accept this value: {error}"
     },
+    "invalid_value_above_cable_rating": {
+      "message": "{value} A is above the plugged cable's rating of {rating} A."
+    },
+    "invalid_value_not_finite": {
+      "message": "{value} is not a number the device can store."
+    },
+    "invalid_value_off_or_out_of_range": {
+      "message": "{value} is neither 0 (off) nor within {low} to {high}."
+    },
+    "invalid_value_out_of_range": {
+      "message": "{value} is outside {low} to {high}."
+    },
     "models_moved": {
       "message": "The Charging Manager's SunSpec models moved; setting up again."
     },

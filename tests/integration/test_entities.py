@@ -240,7 +240,7 @@ async def test_rejected_value(hass: HomeAssistant, evse: MockModbusUnit) -> None
 
     with pytest.raises(
         HomeAssistantError,
-        match=r"does not accept this value: 3\.0 is neither 0 \(off\) nor within 6",
+        match=r"^3 is neither 0 \(off\) nor within 6 to 63$",
     ):
         await hass.services.async_call(
             "number",
@@ -384,3 +384,28 @@ async def test_total_takes_a_lasting_lower_reading(
         assert state_of(hass, entity_id) == expected, wh
 
     assert caplog.text.count("for 3 polls; taking 1234200") == 1
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
+async def test_cable_override_above_the_cable_rating(
+    hass: HomeAssistant, evse: MockModbusUnit, freezer: FrozenDateTimeFactory
+) -> None:
+    """A 16 A cable is plugged in: 20 A is refused, with the rating named."""
+    evse.holding[8090] = 160
+    await poll(hass, freezer)
+    writes = record_writes(evse)
+
+    with pytest.raises(
+        HomeAssistantError,
+        match=r"^20 A is above the plugged cable's rating of 16 A$",
+    ):
+        await hass.services.async_call(
+            "number",
+            SERVICE_SET_VALUE,
+            {
+                ATTR_ENTITY_ID: "number.cfos_power_brain_wallbox_cable_current_override",
+                ATTR_VALUE: 20,
+            },
+            blocking=True,
+        )
+    assert writes == []

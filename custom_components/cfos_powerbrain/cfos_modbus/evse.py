@@ -21,6 +21,7 @@ from modbus_connection.model import (
 
 from .enums import ChargePilotState, PhaseRelay, S0Inputs, charge_pilot_state
 from .validators import (
+    InvalidValueError,
     charging_current,
     charging_current_or_off,
     fail_safe_duration,
@@ -98,7 +99,7 @@ class EvseStatus(Component):
         """
         rating = self.cable_current
         if field == "fixed_current" and rating and value > rating:
-            raise ValueError(f"{value} A is above the plugged cable's {rating} A")
+            raise InvalidValueError("above_cable_rating", value, rating=rating)
         await super().write(field, value)
 
     @property

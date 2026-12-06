@@ -13,7 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .cfos_modbus import CfosDevice
+from .cfos_modbus import CfosDevice, InvalidValueError
 from .const import DOMAIN
 from .coordinator import CfosCoordinator, CfosUnitData
 
@@ -97,6 +97,16 @@ class CfosEntity[DeviceT: CfosDevice](CoordinatorEntity[CfosCoordinator]):
         """
         try:
             await write
+        except InvalidValueError as err:
+            # Worded here, in the user's language, rather than by the library.
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key=f"invalid_value_{err.reason}",
+                translation_placeholders={
+                    name: f"{number:g}"
+                    for name, number in {"value": err.value, **err.limits}.items()
+                },
+            ) from err
         except ValueError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,

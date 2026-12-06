@@ -247,6 +247,18 @@
     "invalid_value": {
       "message": "Das Gerät akzeptiert diesen Wert nicht: {error}"
     },
+    "invalid_value_above_cable_rating": {
+      "message": "{value} A liegt über der Belastbarkeit des eingesteckten Kabels von {rating} A."
+    },
+    "invalid_value_not_finite": {
+      "message": "{value} ist keine Zahl, die das Gerät speichern kann."
+    },
+    "invalid_value_off_or_out_of_range": {
+      "message": "{value} ist weder 0 (aus) noch zwischen {low} und {high}."
+    },
+    "invalid_value_out_of_range": {
+      "message": "{value} liegt außerhalb von {low} bis {high}."
+    },
     "models_moved": {
       "message": "Die SunSpec-Modelle des Charging Managers haben sich verschoben; wird neu eingerichtet."
     },

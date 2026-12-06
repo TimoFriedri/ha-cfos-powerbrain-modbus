@@ -43,6 +43,7 @@ from .enums import ChargePilotState, PhaseRelay, S0Inputs, S0Phases
 from .evse import EvseHealth, EvseMeter, EvseSettings, EvseStatus
 from .identity import Identity
 from .s0_meter import S0MeterReadings, S0MeterSettings
+from .validators import InvalidValueError
 
 __all__ = [
     "DEFAULT_CHARGING_MANAGER_PORT",
@@ -74,6 +75,7 @@ __all__ = [
     "EvseSettings",
     "EvseStatus",
     "Identity",
+    "InvalidValueError",
     "PhaseRelay",
     "PowerBrainUnit",
     "S0Inputs",
