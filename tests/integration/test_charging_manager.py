@@ -190,6 +190,31 @@ async def test_enable_during_setup_recovers_from_error(
     assert result["result"].runtime_data.charging_manager is not None
 
 
+async def test_port_and_id_survive_switching_off(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Switched off and on again: the port and ID set before are offered."""
+    options = {**MANAGER_OPTIONS, CONF_CHARGING_MANAGER_PORT: 1502}
+    hass.config_entries.async_update_entry(init_integration, options=options)
+
+    result = await hass.config_entries.options.async_init(init_integration.entry_id)
+    # The port and ID fields are hidden while it is off, so they are not sent.
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {CONF_SCAN_INTERVAL: 10, CONF_S0_METERS: [], CONF_CHARGING_MANAGER: False},
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert init_integration.options[CONF_CHARGING_MANAGER] is False
+    assert init_integration.options[CONF_CHARGING_MANAGER_PORT] == 1502
+
+    result = await hass.config_entries.options.async_init(init_integration.entry_id)
+    port = next(
+        key for key in result["data_schema"].schema if key == CONF_CHARGING_MANAGER_PORT
+    )
+    assert port.description == {"suggested_value": 1502}
+
+
 @PROBE_ERRORS
 async def test_enable_in_options_recovers_from_error(
     hass: HomeAssistant,

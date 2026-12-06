@@ -290,7 +290,11 @@ class CfosOptionsFlow(OptionsFlowWithReload):
                 placeholders,
             )
             if not errors:
-                return self.async_create_entry(data=user_input)
+                # Hidden fields are left out of the input: keep what they held,
+                # so the Charging Manager's port and ID survive switching it off.
+                return self.async_create_entry(
+                    data={**self.config_entry.options, **user_input}
+                )
 
         return self.async_show_form(
             step_id="init",
