@@ -142,9 +142,12 @@ until reviewed.
   - Breaking: `!` after the type and a `BREAKING CHANGE:` footer.
 - Every commit passes the checks. Push to a branch, never `main`; no pull
   requests, tags or releases unless asked.
-- Release: bump `version` in `manifest.json`; the maintainer publishes a full
-  GitHub release `X.Y.Z` (no `v`) with notes, which the Marketplace shows on
-  the update entity. CI enforces:
+- Release: bump `version` in `manifest.json`. The maintainer runs **Actions →
+  Release → Run workflow** on `main`: it checks that the version is above the
+  latest release and that CI passed for the commit, then drafts the release
+  `X.Y.Z` (no `v`) on it. The maintainer writes the notes, which the
+  Marketplace shows on the update entity, and publishes it as a full release.
+  CI enforces:
   - `custom_components/` changed since the latest release tag → the manifest
     version is above it;
   - a pushed release tag equals the manifest version (`release.yml`).

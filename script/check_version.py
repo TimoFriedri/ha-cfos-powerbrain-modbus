@@ -4,11 +4,13 @@
   since the latest release tag, ``manifest.json`` must have a higher version
   than that tag. It may never be lower.
 - With ``--tag`` (a release tag being pushed): the tag must equal the version.
+- With ``--release`` (a release about to be made): the version must be above
+  the latest release.
 
 Releases are tagged ``X.Y.Z``, without a ``v`` prefix. Needs the git history
 and tags.
 
-Usage: python script/check_version.py [--tag TAG]
+Usage: python script/check_version.py [--tag TAG | --release]
 """
 
 from __future__ import annotations
@@ -46,7 +48,11 @@ def _changed_since(tag: str) -> bool:
 def main() -> int:
     """Print the outcome; return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--tag", help="the release tag being pushed")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--tag", help="the release tag being pushed")
+    mode.add_argument(
+        "--release", action="store_true", help="a release is about to be made"
+    )
     args = parser.parse_args()
 
     manifest = ROOT / INTEGRATION / "manifest.json"
@@ -72,6 +78,13 @@ def main() -> int:
         print("No release yet")
         return 0
     latest, tag = releases[-1]
+
+    if args.release:
+        if version <= latest:
+            print(f"Version {version_text} is not above release {tag}: raise it")
+            return 1
+        print(f"Version {version_text} can follow release {tag}")
+        return 0
 
     if version < latest:
         print(f"manifest.json version {version_text} is below release {tag}")
