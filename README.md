@@ -47,7 +47,6 @@ Manager** (load management, solar surplus charging, charging rules).
 | cFos Power Brain Wallbox with its built-in Charging Manager | tested on hardware |
 | Other wallboxes built around the cFos Power Brain Controller | expected to work, same registers; not tested |
 | S0 meter inputs, relay 2, 1/3-phase switching | depend on the controller (Rev. F for relay 2 and phase switching); not yet confirmed on hardware |
-| A cFos Charging Manager on other hardware, e.g. a Raspberry Pi | not supported: only on the wallbox's host |
 
 Results on other hardware are welcome as an [issue][issues].
 
@@ -81,24 +80,22 @@ it; it loads without a restart.
   serial number in its title.
 - **Reconfigure** changes host, port and slave ID.
 - **Options** (gear on the entry): polling interval; **S0 meters** 1 and 2 as
-  devices below the wallbox; the Charging Manager fields above. Settings, the
-  controller temperature and the restart counter are read every 5 minutes.
-  Switching a unit off removes its device and entities.
+  devices below the wallbox; the Charging Manager fields above. Switching a
+  unit off removes its device and entities.
 - Runs side by side with the HTTP-API-based
   [`powerbrain` integration][rest-integration] (another domain).
 
 ### Charging Manager setup
 
 1. In the Charging Manager configuration, section **Modbus/SunSpec Server**,
-   under **Address settings**, set a TCP port (502 on the cFos Power Brain Wallbox) and a Modbus ID. This
-   switches its SunSpec server on.
+   under **Address settings**, set a TCP port (502 on the cFos Power Brain
+   Wallbox) and a Modbus ID. This switches its SunSpec server on.
 2. Switch on **Charging Manager** in the setup or the options, with the same
    port and Modbus ID.
 
 - It appears as the device *cFos Charging Manager* next to the wallbox.
 - If its server does not answer at startup, the wallbox still sets up; the
   Charging Manager's entities follow once it answers.
-- The wallboxes and meters it manages (Modbus ID + 1) are not read yet.
 
 ## Entities
 
@@ -161,11 +158,9 @@ Optional; slave IDs 2 and 3, ports 4702 and 4703; devices below the wallbox.
 
 ### Charging Manager
 
-Optional; its own device, through its SunSpec server. Register addresses can
-change between firmware versions, so the integration scans the SunSpec model
-chain from 40000 at startup, finds each value by model and offset, and
-rescans when the models move. *Register* shows the address on current
-firmware.
+Optional; its own device, read through its SunSpec server. Addresses can change
+with the firmware, so each value is found by its model and offset; *Register*
+is the address on current firmware.
 
 | Register | Model, offset | Entity | Type | Writes | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -189,7 +184,7 @@ firmware.
 | 40966 | 60000, 14 | Imbalance includes consumers | config, disabled | **flash** | switch |
 | 40968 | 60000, 16 | Total current limit | number | volatile | percent of the maximum total current |
 | 40972–41003 | 60001, 2–33 | Flag 1 … Flag 32 | switch, disabled | volatile | `CM._flag1` … `CM._flag32` in formulas |
-| from 41006 | 60002 | Variable *name* | sensor | volatile | one per variable, while every name is printable ASCII; set with the [action](#action-set-charging-manager-variable) |
+| from 41006 | 60002 | Variable *name* | sensor | volatile | one per variable; set with the [action](#action-set-charging-manager-variable) |
 
 ## Data updates
 
@@ -213,10 +208,10 @@ firmware.
 
 | Entity | After a reboot | Notes |
 | --- | --- | --- |
-| Charging current limit (8093) | Default charging current limit (8081) | The value for surplus charging and load management. The register takes up to 63 A, the UI stops at 32 A. Model, cable and vehicle can cap it lower (the 11 kW cFos Power Brain Wallbox at 16 A); **Signaled charging current** (8095) shows the result. |
+| Charging current limit (8093) | Default charging current limit (8081) | The value for surplus charging and load management. Model, cable and vehicle can cap it lower (the 11 kW cFos Power Brain Wallbox at 16 A); **Signaled charging current** (8095) shows the result. |
 | Charging enabled (8094) | Default charging enabled (8082) | Off stops charging, the vehicle stays plugged in. A sleeping vehicle may need **Wake up vehicle**. |
-| Phase mode (8087) | not documented | 1 or 3 phases; on 1 phase, 6 A is about 1.4 kW instead of 4.1 kW. Controller Rev. F or later. Switches a contactor: leave minutes between switches. |
-| Relay 2 (8088) | not documented | Controller Rev. F or later, relay fitted (8113 bits 9–10). Only switches on while relay 1 is off. |
+| Phase mode (8087) | not documented | 1 or 3 phases; on 1 phase, 6 A is about 1.4 kW instead of 4.1 kW. Switches a contactor: leave minutes between switches. |
+| Relay 2 (8088) | not documented | Only switches on while relay 1 is off. |
 | Cable current override (8091) | Default cable current override (8080) | Replaces the rating detected from the cable (8090). **Never above the cable's rating**: a value above the plugged cable's rating is refused. |
 | Wake up vehicle (8086) | – | Disconnects the control pilot for 5 s: wakes most vehicles that fell asleep. |
 
@@ -351,7 +346,7 @@ automation:
 | Grid demand, consumers, producers, PV surplus and wallbox power | ✅ |
 | Charging rules, user rules switch | ❌ no Modbus counterpart; flags can feed rules |
 | RFID/PIN entry, HTTP input meters (`set_meter`), pause reason and time | ❌ no Modbus counterpart |
-| Other devices of the Charging Manager | ❌ not yet (Modbus ID + 1) |
+| Other devices of the Charging Manager | ❌ not yet |
 
 ## Removal
 
@@ -374,13 +369,13 @@ Afterwards, on the wallbox:
 
 - The UI offers currents up to 32 A; the registers would take 63 A.
 - The devices the Charging Manager manages (Modbus ID + 1) are not read.
-- No discovery: the wallbox needs a fixed IP address.
+- No discovery: the wallbox is added by its address.
 - What a wallbox has, the Charging Manager's models and its variables are
   settled at setup: reload the entry after changing them.
 - Charging Manager variables show while every name is printable ASCII.
 - One polling interval for all units; S0 meters only at their default ports
-  and IDs (4702 and 4703, 2 and 3); the Charging Manager only on the
-  wallbox's host.
+  and IDs; the Charging Manager only on the wallbox's host, not e.g. on a
+  Raspberry Pi.
 - Session energy is worked out in Home Assistant: it counts from the
   integration's start, and does not see sessions while Home Assistant is down.
 
@@ -413,20 +408,8 @@ Afterwards, on the wallbox:
 
 ## Development
 
-- `custom_components/cfos_powerbrain/cfos_modbus/`: device library on
-  [`modbus-connection`][modbus-connection], no Home Assistant imports. Typed
-  components for the register blocks; reads documented ranges only; validates
-  writes; scans the Charging Manager's SunSpec models.
-- `custom_components/cfos_powerbrain/`: the integration (config flow,
-  coordinators, entities), with Modbus units from the `modbus` integration.
-
-```bash
-uv sync
-uv run ruff check . && uv run ruff format --check . && uv run mypy
-uv run pytest
-```
-
-Conventions, CI and the quality scale target: [AGENTS.md](AGENTS.md).
+How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md). Layout, checks and
+conventions: [AGENTS.md](AGENTS.md).
 
 ## Disclaimer
 
@@ -441,7 +424,6 @@ Writing to a wallbox controls real hardware; use at your own risk.
 [ci-badge]: https://github.com/TimoFriedri/ha-cfos-powerbrain-modbus/actions/workflows/ci.yml/badge.svg
 [issues]: https://github.com/TimoFriedri/ha-cfos-powerbrain-modbus/issues
 [ha-modbus]: https://contributors.home-assistant.io/core/internals/modbus/
-[modbus-connection]: https://github.com/home-assistant-libs/modbus-connection
 [cfos-registers]: https://www.cfos-emobility.de/en/cfos-power-brain/modbus-registers.htm
 [cfos-docs]: https://www.cfos-emobility.de/en/cfos-charging-manager/documentation/power-brain-configuration.htm
 [rest-integration]: https://github.com/guibrazlima/homeassistant-powerbrain
