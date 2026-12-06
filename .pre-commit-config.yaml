@@ -1,0 +1,33 @@
+# The checks AGENTS.md asks for before every commit, and the commit message.
+# Install once: uvx pre-commit install
+default_install_hook_types: [pre-commit, commit-msg]
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types: [python]
+      - id: mypy
+        name: mypy
+        entry: uv run mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: pytest
+        name: pytest
+        entry: uv run pytest -q
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: commit-message
+        name: Conventional Commits
+        entry: uv run python script/check_commits.py --message
+        language: system
+        stages: [commit-msg]

@@ -43,7 +43,8 @@ uv run mypy
 uv run pytest
 ```
 
-All four pass before every commit. Coverage and quality scale locally, with
+All four pass before every commit; `uvx pre-commit install` runs them, and
+checks the commit message, on each commit. Coverage and quality scale locally, with
 the Home Assistant version of `pyproject.toml` as the branch:
 
 ```bash
