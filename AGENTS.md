@@ -107,8 +107,9 @@ uv run python script/check_quality_scale.py ../home-assistant-core
 ## Quality scale: Silver plus strict-typing
 
 `quality_scale.yaml` records every rule. Silver (with Bronze) and Platinum's
-strict-typing stay `done` or `exempt` with a reason; other rules stay `todo`
-until reviewed.
+strict-typing stay `done` or `exempt` with a reason. Gold and Platinum are
+reviewed: the rules met stay met; discovery, discovery-update-info,
+dynamic-devices and repair-issues are still `todo`.
 
 - Setup only via the config flow; it tests the connection first and never
   adds a controller twice.
