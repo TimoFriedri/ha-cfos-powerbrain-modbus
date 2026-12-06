@@ -409,7 +409,7 @@ class CfosTotalSensor[DeviceT: CfosDevice](CfosDerivedSensor[DeviceT]):
 
     @override
     def _process_data(self) -> None:
-        """Keep the new value unless it is a glitch just below the last one."""
+        """Take the new value, unless it is a dip just below the last one."""
         value = self._polled_value()
         if not isinstance(value, int | float):
             return

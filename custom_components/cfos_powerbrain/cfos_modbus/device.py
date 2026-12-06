@@ -1,4 +1,4 @@
-"""The top-level device objects of the Power Brain controller's own units."""
+"""The base of every cFos unit, and the Power Brain controller's own units."""
 
 from __future__ import annotations
 

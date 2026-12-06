@@ -348,7 +348,7 @@ async def test_total_energy_ignores_glitch(
 ) -> None:
     entity_id = "sensor.cfos_power_brain_wallbox_total_energy"
 
-    # 0 Wh right after a controller restart reads as unknown, not a reset.
+    # 0 Wh right after a controller restart keeps the last total: no reset.
     evse.holding[8058] = words(0, 4)
     await poll(hass, freezer)
     assert state_of(hass, entity_id) == "1234.567"

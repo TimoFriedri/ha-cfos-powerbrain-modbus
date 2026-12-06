@@ -195,9 +195,9 @@ class EvseSettings(Component):
     """``EvseStatus.charging_enabled`` after a reboot."""
 
     fail_safe_duration = uint32(8083, writable=fail_safe_duration, unit="s")
-    """Seconds without Modbus traffic before ``fail_safe_current`` applies; 0 disables.
+    """Seconds without Modbus traffic before ``fail_safe_current`` applies.
 
-    At least ``MIN_FAIL_SAFE_DURATION`` otherwise, so it never trips between polls.
+    0 disables it; otherwise at least ``MIN_FAIL_SAFE_DURATION``.
     """
 
     fail_safe_current = gauge(

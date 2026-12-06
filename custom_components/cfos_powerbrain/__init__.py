@@ -68,9 +68,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: CfosConfigEntry) -> None
     )
     readings, settings = _coordinators(hass, entry, wallbox, interval, entry.title)
     # The first read identifies the wallbox and settles its optional blocks,
-    # which decides the entities, so it must succeed before them. The
-    # settings are not needed for that; their entities go unavailable while
-    # the settings block does not answer instead of holding up the rest.
+    # which decide the entities, so it must succeed. The settings need not:
+    # their entities go unavailable instead.
     await readings.async_config_entry_first_refresh()
     if wallbox.serial_number != serial:
         # Another controller answers at the address, e.g. after two wallboxes

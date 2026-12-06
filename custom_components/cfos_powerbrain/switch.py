@@ -113,10 +113,7 @@ class CfosSwitch[DeviceT: CfosDevice](CfosFieldEntity[DeviceT], SwitchEntity):
 
 
 class CfosFlagSwitch(CfosSwitch[CfosChargingManager]):
-    """A Charging Manager flag, ``CM._flagN`` in formulas.
-
-    Not saved by the Charging Manager, so it may be switched as often as needed.
-    """
+    """A Charging Manager flag, ``CM._flagN`` in formulas; volatile."""
 
     def __init__(self, unit: CfosUnitData[CfosChargingManager], number: int) -> None:
         """Initialize the switch for flag ``number``, counted from 1."""

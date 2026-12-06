@@ -1,4 +1,4 @@
-# Development tooling only. The integration ships through HACS from
+# Development tooling only. The integration ships through the Marketplace from
 # custom_components/cfos_powerbrain; this project is never built or installed.
 
 [project]

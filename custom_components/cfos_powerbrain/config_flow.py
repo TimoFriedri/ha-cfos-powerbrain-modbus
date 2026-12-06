@@ -103,7 +103,7 @@ SCAN_INTERVAL_SCHEMA = {
     ),
 }
 
-# The port and Modbus ID only show, and are only stored, while it is on.
+# The port and Modbus ID only show while it is on.
 CHARGING_MANAGER_ON: FieldCondition = {"field": CONF_CHARGING_MANAGER, "value": True}
 
 CHARGING_MANAGER_SCHEMA = {

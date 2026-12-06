@@ -42,8 +42,8 @@ async def test_user_flow(
     assert result["data"] == ENTRY_DATA
     assert result["options"] == {
         CONF_SCAN_INTERVAL: 5,
-        # The Charging Manager stays off unless switched on, and its port and
-        # Modbus ID are only stored while it is on.
+        # The Charging Manager stays off unless switched on; its port and
+        # Modbus ID are hidden then, so none are stored.
         CONF_CHARGING_MANAGER: False,
     }
     assert result["result"].unique_id == SERIAL
@@ -219,8 +219,8 @@ async def test_options_flow(
     assert init_integration.options == {
         CONF_SCAN_INTERVAL: 5,
         CONF_S0_METERS: ["1"],
-        # The Charging Manager stays off unless switched on, and its port and
-        # Modbus ID are only stored while it is on.
+        # Hidden while the Charging Manager is off: no port and Modbus ID,
+        # as none were stored before.
         CONF_CHARGING_MANAGER: False,
     }
     # The entry reloaded with the S0 meter.

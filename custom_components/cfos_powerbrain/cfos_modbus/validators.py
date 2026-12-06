@@ -56,7 +56,7 @@ def off_or_in_range(low: float, high: float) -> Callable[[float], float]:
 
 
 fail_safe_duration = off_or_in_range(MIN_FAIL_SAFE_DURATION, 86400)
-"""Accept 0 (off) or a timeout long enough not to trip between polls."""
+"""Accept 0 (off) or a timeout of at least ``MIN_FAIL_SAFE_DURATION``."""
 
 
 def float32(value: float) -> float:

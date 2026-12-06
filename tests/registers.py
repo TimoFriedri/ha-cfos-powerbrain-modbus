@@ -165,8 +165,8 @@ def charging_manager(
 ) -> dict[int, int | list[int]]:
     """The SunSpec map of a Charging Manager, laid out as cFos documents it.
 
-    ``name_registers`` picks the variable layout: 20 (as the text describes)
-    or 21 (as the register table showed). ``parameters`` is the number of
+    ``name_registers`` picks the variable layout: 20, as cFos' page shows, or
+    21, as its register table once showed. ``parameters`` is the number of
     floats in model 60000; None, like ``variables``, leaves the model out,
     and so does False for ``flags`` and ``common``. ``meters`` is the number
     of meter models.

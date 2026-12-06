@@ -1,13 +1,13 @@
 """The Charging Manager's SunSpec Modbus server.
 
 The cFos Charging Manager built into the cFos Power Brain Wallbox and
-Controller is reached separately from the controller's own units. Once its
-SunSpec server is switched on under "Address settings" in the "Modbus/SunSpec
-Server" section of the Charging Manager configuration, it answers on the TCP port and Modbus ID set there. Its
-values sit in SunSpec models from register 40000 on: the common model, seven
-meter models, then the custom models 60000 (parameters), 60001 (flags) and
-60002 (variables). cFos may add values to the models, so the addresses are
-discovered by scanning the model chain.
+Controller is reached separately from the controller's own units: through its
+SunSpec server, switched on under "Address settings" in the "Modbus/SunSpec
+Server" section of its configuration, at the TCP port and Modbus ID set there.
+Its values sit in SunSpec models from register 40000 on: the common model,
+seven meter models, then the custom models 60000 (parameters), 60001 (flags)
+and 60002 (variables). cFos may add values to the models, so the addresses
+are found by scanning the model chain.
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ demand, total consumers, total producers, PV surplus, used wallbox power,
 available wallbox power and error power. The keys are part of unique IDs."""
 
 _MAX_CURRENT: Final = 1000.0
-"""Highest current accepted for a Charging Manager parameter, in A."""
+"""Highest current accepted for a Charging Manager parameter, in A; ours, not cFos'."""
 
 
 def _milliamps(offset: int) -> FloatField:
@@ -185,7 +185,7 @@ class CmVariables(SunSpecComponent):
 
 
 class CmVariablesLongName(SunSpecComponent):
-    """Model 60002 in the layout of the register table: 23 registers each."""
+    """Model 60002 with 23 registers per variable, as cFos' register table once showed."""
 
     variables = model_length_group(CmVariableLongName, start=2, stride=23)
 
@@ -218,9 +218,9 @@ async def _async_variables(
 ) -> CmVariables | CmVariablesLongName | None:
     """Place the variables, in whichever layout the model's contents fit.
 
-    The cFos documentation describes 22 registers per variable in its text and
-    23 in its register table. Pick the layout that divides the model and
-    whose every name reads as text; None if neither fits.
+    cFos' page shows 22 registers per variable; its register table once showed
+    23. Pick the layout that divides the model and whose every name reads as
+    text; None if neither fits.
     """
     if model.length == 0:
         return None
