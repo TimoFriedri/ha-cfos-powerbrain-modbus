@@ -16,6 +16,16 @@ Manager** (load management, solar surplus charging, charging rules).
   wallbox.
 - Set up in the UI; no YAML.
 
+## Use cases
+
+- Solar surplus charging run by Home Assistant
+  ([example](#example-follow-solar-surplus)).
+- Steering the built-in Charging Manager: its total current limit, e.g. for
+  the grid operator, and flags and variables for its charging rules, e.g. for
+  cheap electricity.
+- Energy per charging session and in total, for the energy dashboard; grid,
+  consumer, producer and PV surplus values from the Charging Manager.
+
 ## Requirements
 
 - Home Assistant **2026.11.0** or newer.
@@ -29,6 +39,17 @@ Manager** (load management, solar surplus charging, charging rules).
   ports 4701–4703 or the Charging Manager's SunSpec port can read and control
   the wallbox. Never forward these ports to the internet; a separate network
   for such devices is better still.
+
+## Supported devices
+
+| Device | Status |
+| --- | --- |
+| cFos Power Brain Wallbox with its built-in Charging Manager | tested on hardware |
+| Other wallboxes built around the cFos Power Brain Controller | expected to work, same registers; not tested |
+| S0 meter inputs, relay 2, 1/3-phase switching | depend on the controller (Rev. F for relay 2 and phase switching); not yet confirmed on hardware |
+| A cFos Charging Manager on other hardware, e.g. a Raspberry Pi | not supported: only on the wallbox's host |
+
+Results on other hardware are welcome as an [issue][issues].
 
 ## Installation
 
@@ -174,6 +195,16 @@ firmware.
 | 40968 | 60000, 16 | Total current limit | number | volatile | percent of the maximum total current |
 | 40972–41003 | 60001, 2–33 | Flag 1 … Flag 32 | switch, disabled | volatile | `CM._flag1` … `CM._flag32` in formulas |
 | from 41006 | 60002 | Variable *name* | sensor | volatile | one per variable, while every name is printable ASCII; set with the [action](#action-set-charging-manager-variable) |
+
+## Data updates
+
+| What | When |
+| --- | --- |
+| Readings: status, meters, S0 readings, Charging Manager values, flags and variables | every polling interval: 10 s by default, 1–30 s |
+| Settings, controller temperature, restart counter | every 5 minutes |
+| A value written | read back right away; a flash value is read first and written only when it differs |
+| The Charging Manager's SunSpec models | scanned at setup, and again when they move |
+| What a wallbox has: meter, phase switching, relay 2 | at setup |
 
 ## Writing values
 
@@ -343,6 +374,33 @@ Afterwards, on the wallbox:
   fail-safe current applies after the fail-safe timeout. Check both first.
 - Switch the Charging Manager's SunSpec server off again if only this
   integration used it.
+
+## Known limitations
+
+- The UI offers currents up to 32 A; the registers would take 63 A.
+- The devices the Charging Manager manages (Modbus ID + 1) are not read.
+- No discovery: the wallbox needs a fixed IP address.
+- What a wallbox has, the Charging Manager's models and its variables are
+  settled at setup: reload the entry after changing them.
+- Charging Manager variables show while every name is printable ASCII.
+- One polling interval for all units; S0 meters only at their default ports
+  and IDs (4702 and 4703, 2 and 3); the Charging Manager only on the
+  wallbox's host.
+- Session energy is worked out in Home Assistant: it counts from the
+  integration's start, and does not see sessions while Home Assistant is down.
+
+## Troubleshooting
+
+| Symptom | What to do |
+| --- | --- |
+| "Failed to connect" during setup | Check the host, port 4701, and that Home Assistant's network reaches the wallbox. |
+| "Not a cFos Power Brain Wallbox or Controller" | Another device answers at that port or slave ID. |
+| "Another cFos controller answers at this address" | The address belongs to another wallbox now: use **Reconfigure**. |
+| The Charging Manager's server does not answer | Switch its SunSpec server on with that port and Modbus ID, see [setup](#charging-manager-setup). |
+| Entities unavailable | The log names the unit once; diagnostics show the last error. |
+| Charging current limit or Charging enabled jumps back | The Charging Manager is in control, see [above](#who-controls-charging). |
+| No variable sensors | A name is empty or not printable ASCII; the log has a warning. |
+| Entities missing after changing hardware | Reload the entry. |
 
 ## Reporting problems
 
