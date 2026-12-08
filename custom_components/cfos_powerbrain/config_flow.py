@@ -56,11 +56,23 @@ from .coordinator import CfosConfigEntry
 _LOGGER = logging.getLogger(__name__)
 
 
-def _integer(value: float) -> int:
-    """The number as an int; a fraction is refused rather than cut off."""
-    if value != int(value):
-        raise probatio.Invalid("expected a whole number")
-    return int(value)
+class _Integer(probatio.Coerce[int]):
+    """The number as an int; a fraction is refused rather than cut off.
+
+    A ``Coerce``, so the form still serializes for the frontend: a bare
+    function in a schema makes loading the flow fail with a server error.
+    """
+
+    def __init__(self) -> None:
+        """Coerce to int."""
+        super().__init__(int)
+
+    @override
+    def __call__(self, value: Any) -> int:
+        """Return the value as an int, refused if it has a fraction."""
+        if value != int(value):
+            raise probatio.CoerceInvalid("expected a whole number")
+        return int(value)
 
 
 def _whole_number(maximum: int) -> probatio.All[Any]:
@@ -69,7 +81,7 @@ def _whole_number(maximum: int) -> probatio.All[Any]:
         NumberSelector(
             NumberSelectorConfig(mode=NumberSelectorMode.BOX, min=1, max=maximum)
         ),
-        _integer,
+        _Integer(),
     )
 
 
