@@ -1,4 +1,4 @@
-# Development tooling only. The integration ships through HACS from
+# Development tooling only. The integration ships through the Marketplace from
 # custom_components/cfos_powerbrain; this project is never built or installed.
 
 [project]
@@ -34,6 +34,7 @@ pythonpath = ["."]
 
 [tool.coverage.run]
 source = ["custom_components/cfos_powerbrain"]
+branch = true
 
 [tool.ruff]
 target-version = "py314"
@@ -70,7 +71,7 @@ homeassistant = ["homeassistant"]
 
 [tool.mypy]
 python_version = "3.14"
-files = ["custom_components/cfos_powerbrain"]
+files = ["custom_components/cfos_powerbrain", "tests", "script"]
 strict = true
 # What Home Assistant core checks on top for its strictly typed integrations.
 warn_unreachable = true
@@ -88,3 +89,16 @@ enable_error_code = [
 # Home Assistant re-exports names from component packages without __all__.
 module = ["homeassistant.*"]
 implicit_reexport = true
+
+[[tool.mypy.overrides]]
+# The library tests and the bug-report script import the vendored library on
+# its own, without Home Assistant. mypy checks it as part of the integration;
+# under this second name it would be found twice.
+module = ["cfos_modbus", "cfos_modbus.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Untyped: the test harness, and hassfest, which the quality scale check
+# imports from a checkout of Home Assistant core at run time.
+module = ["pytest_homeassistant.*", "hassfest.*", "script.hassfest.*"]
+ignore_missing_imports = true

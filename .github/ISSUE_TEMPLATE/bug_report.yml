@@ -1,0 +1,54 @@
+name: Bug report
+description: A value is wrong, an entity is missing, or something fails.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Integration version
+      description: Settings → Devices & services → cFos Power Brain Wallbox (Modbus).
+      placeholder: "0.7.0"
+    validations:
+      required: true
+  - type: input
+    id: home-assistant
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.12.0"
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Wallbox and firmware
+      placeholder: "cFos Power Brain Wallbox 11 kW, firmware 1.25.3"
+    validations:
+      required: true
+  - type: checkboxes
+    id: units
+    attributes:
+      label: Units involved
+      options:
+        - label: Wallbox
+        - label: S0 meter 1 or 2
+        - label: Charging Manager
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >
+        Drop the file from Settings → Devices & services → cFos Power Brain
+        Wallbox (Modbus) → ⋮ → Download diagnostics here. Serial numbers and
+        the RFID tag are redacted.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: Lines of custom_components.cfos_powerbrain from the log.
+      render: text

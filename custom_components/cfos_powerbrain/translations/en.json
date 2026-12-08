@@ -9,7 +9,7 @@
       "cannot_connect": "Failed to connect: {error}",
       "charging_manager_cannot_connect": "Failed to connect to the Charging Manager: {error}",
       "charging_manager_not_found": "The Charging Manager's SunSpec server does not answer at this port and Modbus ID. Switch it on under \"Address settings\" in the \"Modbus/SunSpec Server\" section of the Charging Manager configuration.",
-      "not_cfos": "The device answered, but it is not a cFos Power Brain Wallbox or Controller.",
+      "not_found": "The device answered, but it is not a cFos Power Brain Wallbox or Controller.",
       "unknown": "Unexpected error, see the log."
     },
     "step": {
@@ -242,16 +242,28 @@
       "message": "The Charging Manager is not enabled for {title}. Enable it in the integration options."
     },
     "communication_error": {
-      "message": "Error communicating with the wallbox: {error}"
+      "message": "Communication failed: {error}"
     },
     "invalid_value": {
-      "message": "The wallbox does not accept this value: {error}"
+      "message": "The device does not accept this value: {error}"
+    },
+    "invalid_value_above_cable_rating": {
+      "message": "{value} A is above the plugged cable's rating of {rating} A."
+    },
+    "invalid_value_not_finite": {
+      "message": "{value} is not a number the device can store."
+    },
+    "invalid_value_off_or_out_of_range": {
+      "message": "{value} is neither 0 (off) nor within {low} to {high}."
+    },
+    "invalid_value_out_of_range": {
+      "message": "{value} is outside {low} to {high}."
     },
     "models_moved": {
       "message": "The Charging Manager's SunSpec models moved; setting up again."
     },
     "no_component_answered": {
-      "message": "The wallbox answered none of the register reads."
+      "message": "None of the register reads were answered."
     },
     "other_wallbox": {
       "message": "Another cFos controller answers at this address: serial number {found} instead of {expected}. Use Reconfigure to set the address of this wallbox."
@@ -266,13 +278,15 @@
       "message": "The device does not identify as a cFos Power Brain Wallbox or Controller."
     },
     "write_failed": {
-      "message": "Writing to the wallbox failed: {error}"
+      "message": "Writing failed: {error}"
     }
   },
   "options": {
     "error": {
       "charging_manager_cannot_connect": "Failed to connect to the Charging Manager: {error}",
       "charging_manager_not_found": "The Charging Manager's SunSpec server does not answer at this port and Modbus ID. Switch it on under \"Address settings\" in the \"Modbus/SunSpec Server\" section of the Charging Manager configuration.",
+      "s0_meter_cannot_connect": "Failed to connect to S0 meter {number}: {error}",
+      "s0_meter_not_found": "S0 meter {number} answered, but not as an input of a cFos Power Brain Controller.",
       "unknown": "Unexpected error, see the log."
     },
     "step": {

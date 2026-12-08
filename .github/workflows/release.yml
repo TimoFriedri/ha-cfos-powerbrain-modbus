@@ -1,6 +1,13 @@
 name: Release
 
 on:
+  # Started by hand from main: checks first, then drafts the release.
+  workflow_dispatch:
+    inputs:
+      title:
+        description: 'Title after the version, e.g. "Safety fixes from the review"'
+        required: true
+  # A tag pushed or a release published some other way is still checked.
   push:
     tags:
       - "*.*.*"
@@ -8,13 +15,64 @@ on:
 permissions: {}
 
 jobs:
+  draft:
+    name: Draft the release
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # creates the draft release
+      checks: read # CI's outcome for the commit
+    steps:
+      - name: From main only
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Start the release from main"
+          exit 1
+
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the release tags
+          persist-credentials: false
+
+      - name: Version above the latest release
+        run: python3 script/check_version.py --release
+
+      - name: CI passed for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          conclusion=$(gh api "repos/$REPOSITORY/commits/$SHA/check-runs?check_name=CI%20passed" \
+            --jq '.check_runs[0].conclusion')
+          if [ "$conclusion" != success ]; then
+            echo "::error::CI passed is '$conclusion' for $SHA; wait for it, or fix main"
+            exit 1
+          fi
+
+      - name: Draft the release
+        # A draft: write the notes, then publish it. The tag X.Y.Z is created
+        # on this commit when it is published.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          TITLE: ${{ inputs.title }}
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('custom_components/cfos_powerbrain/manifest.json'))['version'])")
+          gh release create "$version" --repo "$REPOSITORY" --draft \
+            --target "$SHA" --title "$version: $TITLE" --generate-notes
+
   version:
     name: Tag matches the version
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Check out the repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 

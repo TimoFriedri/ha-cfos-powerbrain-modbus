@@ -24,8 +24,13 @@ users: [README](README.md).
 | `custom_components/cfos_powerbrain/cfos_modbus/` | Vendored device library on `modbus-connection`, **no Home Assistant imports** |
 | `tests/lib/` | Library tests, without Home Assistant |
 | `tests/integration/` | Integration tests, only the Modbus transport mocked |
+| `tests/scripts/` | Tests of the scripts in `script/` |
 | `tests/registers.py` | Register images of wallbox, S0 meters, Charging Manager; write recorder |
 | `script/dump_registers.py` | Reads a real device without Home Assistant, for bug reports |
+| `script/check_*.py` | Checks of CI and pre-commit: coverage, quality scale, version, commit messages |
+| `script/modbus_requirements.py` | The modbus integration's requirements, for testing another Home Assistant |
+| `.github/workflows/` | `ci.yml` (every check), `release.yml` (drafts and checks releases) |
+| `.pre-commit-config.yaml` | The checks below, on each commit |
 
 ## Set up and check
 
@@ -43,8 +48,9 @@ uv run mypy
 uv run pytest
 ```
 
-All four pass before every commit. Coverage and quality scale locally, with
-the Home Assistant version of `pyproject.toml` as the branch:
+All four pass before every commit; `uvx pre-commit install` runs them and
+checks the commit message. Coverage and quality scale locally, with the Home
+Assistant version of `pyproject.toml` as the branch:
 
 ```bash
 uv run pytest --cov --cov-report=json && uv run python script/check_coverage.py
@@ -65,11 +71,12 @@ uv run python script/check_quality_scale.py ../home-assistant-core
 | Job | Checks |
 | --- | --- |
 | Lint and type-check | ruff, ruff format, mypy |
-| Integration tests | pytest; every module above 95 % coverage, `config_flow.py` 100 % (`script/check_coverage.py`) |
+| Integration tests | pytest on the pinned and the latest Home Assistant, weekly also the beta; coverage on the pinned (`script/check_coverage.py`) |
 | Device library | library tests on the oldest and newest supported `modbus-connection` |
 | Quality scale | `script/check_quality_scale.py`: target rules done or exempt, hassfest's rule checks |
 | Version | `script/check_version.py`, see [releases](#commits-and-releases) |
 | Hassfest, HACS | Home Assistant's and HACS' validation |
+| Commit messages | `script/check_commits.py`: the pull request's commits follow Conventional Commits |
 
 - The `changes` job runs each job only when its files change: Markdown alone
   runs none, and **CI passed** still reports.
@@ -78,8 +85,10 @@ uv run python script/check_quality_scale.py ../home-assistant-core
 
 ## Code conventions
 
-- **Style:** ruff (rules, import sections in `pyproject.toml`), mypy strict.
-  Docstrings everywhere; comments say why. Follow the surrounding code.
+- **Style:** ruff (rules, import sections in `pyproject.toml`); mypy strict
+  plus Home Assistant core's checks over the integration, tests and scripts;
+  `@override` directly above every overriding `def`. Docstrings everywhere;
+  comments say why. Follow the surrounding code.
 - **Library first:** registers, decoding and validation in `cfos_modbus`; the
   integration only maps components to entities. Read documented registers
   only.
@@ -98,19 +107,20 @@ uv run python script/check_quality_scale.py ../home-assistant-core
   IDs migrates existing entries in `async_migrate_entry`. `MINOR_VERSION` for
   a compatible change, `VERSION` for an incompatible one; test from each older
   version. Breaking changes go into the README.
-- **Docs:** new entities into the README tables (by register), new options
-  into the configuration section.
+- **Docs:** the README covers description, installation, removal, every setup
+  field and option, and every action with its fields; new entities go into
+  its tables, by register.
 
 ## Quality scale: Silver plus strict-typing
 
 `quality_scale.yaml` records every rule. Silver (with Bronze) and Platinum's
-strict-typing stay `done` or `exempt` with a reason; other rules stay `todo`
-until reviewed.
+strict-typing stay `done` or `exempt` with a reason. Gold and Platinum are
+reviewed: the rules met stay met; discovery, discovery-update-info,
+dynamic-devices and repair-issues are still `todo`.
 
 - Setup only via the config flow; it tests the connection first and never
   adds a controller twice.
-- Every config flow field has a `data_description`; the README covers every
-  setup field and option.
+- Every config flow field has a `data_description`.
 - Entities: unique IDs, `has_entity_name`. Runtime state in
   `entry.runtime_data`, typed `CfosConfigEntry`.
 - Setup raises `ConfigEntryNotReady` or `ConfigEntryError` when the wallbox
@@ -122,12 +132,10 @@ until reviewed.
 - Actions registered in `async_setup`. Wrong call: `ServiceValidationError`;
   failed write (action or entity): `HomeAssistantError`.
 - `PARALLEL_UPDATES` in every platform: 0 read-only, 1 writing.
-- **Every module**, library included, above **95 %** coverage;
-  `config_flow.py` 100 %, each error case followed by a successful retry.
-- mypy strict plus Home Assistant core's checks (`pyproject.toml`);
-  `@override` directly above every overriding `def`.
-- README: description, installation, removal, every action with its fields.
-  Brand images in `brand/`.
+- **Every module**, library included, above **95 %** coverage, branches
+  included; `config_flow.py` 100 %, each error case followed by a successful
+  retry.
+- Brand images in `brand/`.
 
 ## Commits and releases
 
@@ -139,11 +147,14 @@ until reviewed.
   - Scopes: `config-flow`, `lib`, `sensor`, `switch`, `number`, ….
   - Imperative, lower case, no full stop.
   - Breaking: `!` after the type and a `BREAKING CHANGE:` footer.
-- Every commit passes the checks. Push to a branch, never `main`; no pull
-  requests, tags or releases unless asked.
-- Release: bump `version` in `manifest.json`; the maintainer publishes a full
-  GitHub release `X.Y.Z` (no `v`) with notes, which the Marketplace shows on
-  the update entity. CI enforces:
+- Push to a branch, never `main`; no pull requests, tags or releases unless
+  asked.
+- Release: bump `version` in `manifest.json`. The maintainer runs **Actions →
+  Release → Run workflow** on `main`: it checks that the version is above the
+  latest release and that CI passed for the commit, then drafts the release
+  `X.Y.Z` (no `v`) on it. The maintainer writes the notes, which the
+  Marketplace shows on the update entity, and publishes it as a full release.
+  CI enforces:
   - `custom_components/` changed since the latest release tag → the manifest
     version is above it;
   - a pushed release tag equals the manifest version (`release.yml`).

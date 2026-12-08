@@ -9,6 +9,7 @@ import pytest
 from cfos_modbus import (
     CfosWallbox,
     ChargePilotState,
+    EvseMeter,
     PhaseRelay,
     S0Inputs,
     UnsupportedDeviceError,
@@ -246,6 +247,27 @@ async def test_cable_override_stays_within_the_cable_rating(
     assert writes == [(8091, [160]), (8091, [0]), (8091, [400])]
 
 
+@pytest.mark.parametrize(
+    ("state", "connected", "charging"),
+    [
+        (ChargePilotState.WAITING, False, False),
+        (ChargePilotState.VEHICLE_DETECTED, True, False),
+        (ChargePilotState.CHARGING, True, True),
+        (ChargePilotState.CHARGING_VENTILATION, True, True),
+        # A fault says nothing about the plug.
+        (ChargePilotState.NO_POWER, None, False),
+        (ChargePilotState.ERROR, None, False),
+        (ChargePilotState.DC_SENSOR_ERROR, None, False),
+    ],
+)
+def test_charge_pilot_states(
+    state: ChargePilotState, connected: bool | None, charging: bool
+) -> None:
+    assert state.vehicle_connected is connected
+    assert state.charging is charging
+    assert state.problem is (connected is None)
+
+
 async def test_write_fail_safe(unit: MockModbusUnit) -> None:
     device = CfosWallbox(unit)
     writes = record_writes(unit)
@@ -266,3 +288,14 @@ async def test_raw_dump_covers_identity(unit: MockModbusUnit) -> None:
     assert raw["holding"][8001] == 0xCF05
     assert raw["holding"][8092] == 2
     assert 8058 in raw["holding"]
+
+
+async def test_raw_dump_of_some_components(unit: MockModbusUnit) -> None:
+    raw = await CfosWallbox(unit).async_read_raw(["status"])
+
+    assert raw["holding"][8092] == 2
+    assert 8058 not in raw["holding"]
+
+
+def test_active_phases_before_a_read(unit: MockModbusUnit) -> None:
+    assert EvseMeter(unit).active_phases is None

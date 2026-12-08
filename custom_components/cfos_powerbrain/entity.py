@@ -7,12 +7,13 @@ from dataclasses import dataclass
 from typing import Any, override
 
 from modbus_connection import ModbusError
+from modbus_connection.model.sunspec import SunSpecError
 
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .cfos_modbus import CfosDevice
+from .cfos_modbus import CfosDevice, InvalidValueError
 from .const import DOMAIN
 from .coordinator import CfosCoordinator, CfosUnitData
 
@@ -96,13 +97,23 @@ class CfosEntity[DeviceT: CfosDevice](CoordinatorEntity[CfosCoordinator]):
         """
         try:
             await write
+        except InvalidValueError as err:
+            # Worded here, in the user's language, rather than by the library.
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key=f"invalid_value_{err.reason}",
+                translation_placeholders={
+                    name: f"{number:g}"
+                    for name, number in {"value": err.value, **err.limits}.items()
+                },
+            ) from err
         except ValueError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="invalid_value",
                 translation_placeholders={"error": str(err)},
             ) from err
-        except ModbusError as err:
+        except (ModbusError, SunSpecError) as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="write_failed",
@@ -122,8 +133,16 @@ class CfosFieldEntity[DeviceT: CfosDevice](CfosEntity[DeviceT]):
         return getattr(self._component, self.entity_description.field, None)
 
     async def _async_write_field(self, value: float) -> None:
-        """Write the field; one kept in flash only when it changes."""
+        """Write the field; one kept in flash only when the device holds another."""
         description = self.entity_description
-        if description.flash and value == self._field_value:
-            return
-        await self._async_write(self._component.write(description.field, value))
+        component = self._component
+
+        async def write() -> None:
+            if description.flash:
+                # The last poll of the settings may be minutes old.
+                await component.async_update()
+                if value == getattr(component, description.field):
+                    return
+            await component.write(description.field, value)
+
+        await self._async_write(write())

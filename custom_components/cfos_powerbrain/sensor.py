@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from decimal import Decimal
+import logging
 from operator import attrgetter
 from typing import Any, Self, override
 
@@ -42,11 +44,17 @@ from .cfos_modbus import (
     EvseMeter,
     EvseStatus,
     S0MeterReadings,
+    find_variable,
 )
 from .coordinator import CfosConfigEntry, CfosUnitData
 from .entity import CfosEntity, CfosEntityDescription, supported_entities
 
 PARALLEL_UPDATES = 0
+
+_LOGGER = logging.getLogger(__name__)
+
+DIP_POLLS = 3
+"""Polls in a row a total may read lower before that becomes the new total."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -305,8 +313,6 @@ def _variable_sensors(
     sensors: list[CfosSensor[CfosChargingManager]] = []
     keys: set[str] = set()
     for index, name in enumerate(manager.device.variable_names):
-        if not name:
-            continue
         key = f"variable_{slugify(name)}"
         if key in keys:
             key = f"{key}_{index + 1}"
@@ -317,20 +323,20 @@ def _variable_sensors(
             translation_placeholders={"name": name},
             component="variables",
             state_class=SensorStateClass.MEASUREMENT,
-            value_fn=_variable_value(index),
+            value_fn=_variable_value(name),
         )
         sensors.append(CfosSensor(manager, description))
     return sensors
 
 
 def _variable_value(
-    index: int,
+    name: str,
 ) -> Callable[[CmVariables | CmVariablesLongName], StateType]:
-    """Read the value of the variable at ``index``."""
+    """Read the value of the variable called ``name``, wherever it is now."""
 
     def value(variables: CmVariables | CmVariablesLongName) -> StateType:
-        result: StateType = variables.variables[index].value
-        return result
+        variable = find_variable(variables, name)
+        return None if variable is None else variable.value
 
     return value
 
@@ -379,17 +385,21 @@ class CfosDerivedSensor[DeviceT: CfosDevice](CfosSensor[DeviceT]):
         self._process_data()
         super()._handle_coordinator_update()
 
+    @abstractmethod
     def _process_data(self) -> None:
         """Take the value from the most recent poll."""
-        raise NotImplementedError
 
 
 class CfosTotalSensor[DeviceT: CfosDevice](CfosDerivedSensor[DeviceT]):
-    """A counter that ignores a reading just below the last one.
+    """A counter that ignores a brief dip just below the last reading.
 
     Meters briefly report a little less now and then; a total_increasing
-    sensor that goes down makes Home Assistant warn about it.
+    sensor that goes down makes Home Assistant warn about it. A lower reading
+    that lasts, e.g. after the meter was replaced, becomes the new total
+    after ``DIP_POLLS`` polls.
     """
+
+    _dips = 0
 
     @override
     async def async_added_to_hass(self) -> None:
@@ -399,13 +409,23 @@ class CfosTotalSensor[DeviceT: CfosDevice](CfosDerivedSensor[DeviceT]):
 
     @override
     def _process_data(self) -> None:
-        """Keep the new value unless it is a glitch just below the last one."""
+        """Take the new value, unless it is a dip just below the last one."""
         value = self._polled_value()
         if not isinstance(value, int | float):
             return
         last = self._attr_native_value
         if isinstance(last, int | float) and last * 0.99 <= value < last:
-            return
+            self._dips += 1
+            if self._dips < DIP_POLLS:
+                return
+            _LOGGER.info(
+                "%s has read below its last total %s for %s polls; taking %s",
+                self.entity_id,
+                last,
+                DIP_POLLS,
+                value,
+            )
+        self._dips = 0
         self._attr_native_value = value
 
 

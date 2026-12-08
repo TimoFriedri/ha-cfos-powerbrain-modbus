@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import logging
+from unittest.mock import patch
+
 from freezegun.api import FrozenDateTimeFactory
 from modbus_connection import ModbusTimeoutError
 from modbus_connection.mock import MockModbusConnection, MockModbusUnit
@@ -19,6 +22,7 @@ from homeassistant.const import (
     SERVICE_TURN_ON,
     STATE_OFF,
     STATE_ON,
+    STATE_UNKNOWN,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -26,7 +30,7 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.cfos_powerbrain.cfos_modbus import MIN_FAIL_SAFE_DURATION
 from custom_components.cfos_powerbrain.const import MAX_SCAN_INTERVAL
-from tests.integration.conftest import poll
+from tests.integration.conftest import poll, state_of
 from tests.registers import record_writes, wallbox, words
 
 
@@ -187,13 +191,10 @@ async def test_controls_write_volatile_registers(
 
     assert writes == [(8093, [107]), (8094, [0]), (8087, [1]), (8086, [5])]
     assert (
-        hass.states.get("number.cfos_power_brain_wallbox_charging_current_limit").state
+        state_of(hass, "number.cfos_power_brain_wallbox_charging_current_limit")
         == "10.7"
     )
-    assert (
-        hass.states.get("switch.cfos_power_brain_wallbox_charging_enabled").state
-        == "off"
-    )
+    assert state_of(hass, "switch.cfos_power_brain_wallbox_charging_enabled") == "off"
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
@@ -215,12 +216,32 @@ async def test_flash_settings_skip_unchanged_writes(
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
+async def test_flash_setting_compared_with_the_device(
+    hass: HomeAssistant, evse: MockModbusUnit
+) -> None:
+    """Changed on the device since the last poll: setting the old value writes."""
+    entity_id = "number.cfos_power_brain_wallbox_default_charging_current_limit"
+    evse.holding[8081] = 100  # 10 A, set elsewhere; Home Assistant still shows 16
+    assert state_of(hass, entity_id) == "16.0"
+    writes = record_writes(evse)
+
+    await hass.services.async_call(
+        "number",
+        SERVICE_SET_VALUE,
+        {ATTR_ENTITY_ID: entity_id, ATTR_VALUE: 16.0},
+        blocking=True,
+    )
+
+    assert writes == [(8081, [160])]
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
 async def test_rejected_value(hass: HomeAssistant, evse: MockModbusUnit) -> None:
     writes = record_writes(evse)
 
     with pytest.raises(
         HomeAssistantError,
-        match=r"does not accept this value: 3\.0 is neither 0 \(off\) nor within 6",
+        match=r"^3 is neither 0 \(off\) nor within 6 to 63$",
     ):
         await hass.services.async_call(
             "number",
@@ -262,7 +283,7 @@ async def test_fail_safe_timeout_shorter_than_a_minute_is_rejected(
 async def test_failed_write(hass: HomeAssistant, evse: MockModbusUnit) -> None:
     evse.fail_write(8094, ModbusTimeoutError("no answer"))
 
-    with pytest.raises(HomeAssistantError, match="Writing to the wallbox failed"):
+    with pytest.raises(HomeAssistantError, match="Writing failed: no answer"):
         await hass.services.async_call(
             "switch",
             SERVICE_TURN_OFF,
@@ -276,27 +297,50 @@ async def test_session_energy(
     hass: HomeAssistant, evse: MockModbusUnit, freezer: FrozenDateTimeFactory
 ) -> None:
     entity_id = "sensor.cfos_power_brain_wallbox_session_energy"
-    assert hass.states.get(entity_id).state == "0.0"
+    assert state_of(hass, entity_id) == "0.0"
 
     evse.holding[8058] = words(1_234_567 + 1500, 4)
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "1.5"
+    assert state_of(hass, entity_id) == "1.5"
 
     # Unplugged: the finished session stays.
     evse.holding[8092] = 0
     evse.holding[8058] = words(1_234_567 + 1600, 4)
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "1.5"
+    assert state_of(hass, entity_id) == "1.5"
 
     # The next vehicle starts a new session.
     evse.holding[8092] = 1
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "0.0"
+    assert state_of(hass, entity_id) == "0.0"
 
     evse.holding[8092] = 2
     evse.holding[8058] = words(1_234_567 + 1600 + 250, 4)
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "0.25"
+    assert state_of(hass, entity_id) == "0.25"
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_session_energy_through_a_fault(
+    hass: HomeAssistant, evse: MockModbusUnit, freezer: FrozenDateTimeFactory
+) -> None:
+    """One poll in an error state does not end the session."""
+    entity_id = "sensor.cfos_power_brain_wallbox_session_energy"
+    plug = "binary_sensor.cfos_power_brain_wallbox_vehicle_connected"
+    evse.holding[8058] = words(1_234_567 + 1500, 4)
+    await poll(hass, freezer)
+    assert state_of(hass, entity_id) == "1.5"
+
+    evse.holding[8092] = 5  # F: error
+    await poll(hass, freezer)
+    assert state_of(hass, plug) == STATE_UNKNOWN
+    assert state_of(hass, entity_id) == "1.5"
+
+    evse.holding[8092] = 2  # charging again
+    evse.holding[8058] = words(1_234_567 + 1700, 4)
+    await poll(hass, freezer)
+    assert state_of(hass, plug) == STATE_ON
+    assert state_of(hass, entity_id) == "1.7"
 
 
 @pytest.mark.usefixtures("init_integration")
@@ -305,15 +349,93 @@ async def test_total_energy_ignores_glitch(
 ) -> None:
     entity_id = "sensor.cfos_power_brain_wallbox_total_energy"
 
-    # 0 Wh right after a controller restart reads as unknown, not a reset.
+    # 0 Wh right after a controller restart keeps the last total: no reset.
     evse.holding[8058] = words(0, 4)
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "1234.567"
+    assert state_of(hass, entity_id) == "1234.567"
 
     evse.holding[8058] = words(1_234_000, 4)  # a hair below the last value
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "1234.567"
+    assert state_of(hass, entity_id) == "1234.567"
 
     evse.holding[8058] = words(1_240_000, 4)
     await poll(hass, freezer)
-    assert hass.states.get(entity_id).state == "1240.0"
+    assert state_of(hass, entity_id) == "1240.0"
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_total_takes_a_lasting_lower_reading(
+    hass: HomeAssistant,
+    evse: MockModbusUnit,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A replaced meter reads a little lower for good: the total follows."""
+    caplog.set_level(logging.INFO)
+    entity_id = "sensor.cfos_power_brain_wallbox_total_energy"
+
+    for wh, expected in (
+        (1_234_000, "1234.567"),  # the first and second poll below: a dip
+        (1_234_100, "1234.567"),
+        (1_234_200, "1234.2"),  # the third in a row: the new total
+        (1_234_300, "1234.3"),
+    ):
+        evse.holding[8058] = words(wh, 4)
+        await poll(hass, freezer)
+        assert state_of(hass, entity_id) == expected, wh
+
+    assert caplog.text.count("for 3 polls; taking 1234200") == 1
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
+async def test_cable_override_above_the_cable_rating(
+    hass: HomeAssistant, evse: MockModbusUnit, freezer: FrozenDateTimeFactory
+) -> None:
+    """A 16 A cable is plugged in: 20 A is refused, with the rating named."""
+    evse.holding[8090] = 160
+    await poll(hass, freezer)
+    writes = record_writes(evse)
+
+    with pytest.raises(
+        HomeAssistantError,
+        match=r"^20 A is above the plugged cable's rating of 16 A$",
+    ):
+        await hass.services.async_call(
+            "number",
+            SERVICE_SET_VALUE,
+            {
+                ATTR_ENTITY_ID: "number.cfos_power_brain_wallbox_cable_current_override",
+                ATTR_VALUE: 20,
+            },
+            blocking=True,
+        )
+    assert writes == []
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_other_refusal_of_the_library(
+    hass: HomeAssistant, evse: MockModbusUnit
+) -> None:
+    """A ValueError that names no rule is passed on with its text."""
+    writes = record_writes(evse)
+
+    with (
+        patch(
+            "custom_components.cfos_powerbrain.cfos_modbus.evse.EvseStatus.write",
+            side_effect=ValueError("cannot scale"),
+        ),
+        pytest.raises(
+            HomeAssistantError,
+            match=r"^The device does not accept this value: cannot scale",
+        ),
+    ):
+        await hass.services.async_call(
+            "number",
+            SERVICE_SET_VALUE,
+            {
+                ATTR_ENTITY_ID: "number.cfos_power_brain_wallbox_charging_current_limit",
+                ATTR_VALUE: 10,
+            },
+            blocking=True,
+        )
+    assert writes == []

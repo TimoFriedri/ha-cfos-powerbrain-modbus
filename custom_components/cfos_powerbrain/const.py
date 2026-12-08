@@ -20,7 +20,7 @@ DEFAULT_SCAN_INTERVAL: Final = 10
 
 MIN_SCAN_INTERVAL: Final = 1
 MAX_SCAN_INTERVAL: Final = 30
-"""Stays well below the wallbox's default 300 s Modbus fail-safe timeout."""
+"""At most half of ``cfos_modbus.MIN_FAIL_SAFE_DURATION``: polls never trip it."""
 
 SETTINGS_SCAN_INTERVAL: Final = timedelta(minutes=5)
 

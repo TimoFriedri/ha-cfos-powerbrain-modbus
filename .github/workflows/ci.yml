@@ -8,7 +8,7 @@ on:
     branches:
       - main
   schedule:
-    # Weekly, to catch new hassfest and HACS checks between changes.
+    # Weekly: new hassfest and HACS checks, and the Home Assistant beta.
     - cron: "0 3 * * 1"
   workflow_dispatch:
 
@@ -39,7 +39,7 @@ jobs:
       - name: Check out the repository
         # A push is compared with the commit before it, using git.
         if: github.event_name == 'push'
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -65,6 +65,9 @@ jobs:
               - custom_components/**
               - tests/**
               - script/check_coverage.py
+              - script/check_commits.py
+              - script/check_version.py
+              - script/modbus_requirements.py
             library:
               - *workflow
               - .python-version
@@ -89,12 +92,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out the repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           enable-cache: true
 
@@ -111,31 +114,46 @@ jobs:
         run: uv run mypy
 
   test:
-    name: Integration tests
+    # The pinned Home Assistant and its latest release on every run; the beta
+    # too on the weekly run, to warn of a break before it is released.
+    name: Integration tests on Home Assistant ${{ matrix.home-assistant }}
     needs: changes
     if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        home-assistant: ${{ fromJSON(github.event_name == 'schedule' && '["pinned", "latest", "beta"]' || '["pinned", "latest"]') }}
     steps:
       - name: Check out the repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           enable-cache: true
 
       - name: Install requirements
         run: uv sync --locked
 
+      - name: Upgrade to Home Assistant ${{ matrix.home-assistant }}
+        if: matrix.home-assistant != 'pinned'
+        env:
+          PRERELEASE: ${{ matrix.home-assistant == 'beta' && 'allow' || 'disallow' }}
+        run: |
+          uv pip install --upgrade --prerelease "$PRERELEASE" pytest-homeassistant
+          uv pip install $(uv run --no-sync python script/modbus_requirements.py)
+
       - name: Pytest
-        run: uv run pytest --cov --cov-report=term-missing --cov-report=json
+        run: uv run --no-sync pytest --cov --cov-report=term-missing --cov-report=json
 
       - name: Coverage per module
         # Silver test-coverage and Bronze config-flow-test-coverage.
-        run: uv run python script/check_coverage.py
+        if: matrix.home-assistant == 'pinned'
+        run: uv run --no-sync python script/check_coverage.py
 
   library:
     # The oldest modbus-connection a supported Home Assistant ships, and the newest.
@@ -149,12 +167,12 @@ jobs:
         modbus-connection: ["==4.12.7", ""]
     steps:
       - name: Check out the repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
 
       - name: Pytest
         # Only the library tests: they need no Home Assistant, so the project's
@@ -180,12 +198,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out the repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           enable-cache: true
 
@@ -200,7 +218,7 @@ jobs:
           >> "$GITHUB_OUTPUT"
 
       - name: Check out hassfest of that version
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: home-assistant/core
           ref: ${{ steps.homeassistant.outputs.version }}
@@ -211,8 +229,8 @@ jobs:
           persist-credentials: false
 
       - name: Check the quality scale
-        # Bronze, Silver and strict-typing; hassfest skips this for custom
-        # integrations.
+        # The target tiers, and hassfest's checks of every rule marked done;
+        # hassfest itself skips them for custom integrations.
         run: uv run python script/check_quality_scale.py home-assistant-core
 
   version:
@@ -223,7 +241,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out the repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the release tags and the changes since the latest
           persist-credentials: false
@@ -240,12 +258,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out the repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Run hassfest
-        uses: home-assistant/actions/hassfest@f4ca6f671bd429efb108c0f2fa0ae8af0215986c # master
+        uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
 
   hacs: # https://github.com/hacs/action
     name: HACS
@@ -259,12 +277,33 @@ jobs:
         with:
           category: integration
 
+  commits:
+    # Conventional Commits, as AGENTS.md asks, for the commits a pull request
+    # brings; Dependabot's and merges are not checked.
+    name: Commit messages
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the pull request's commits
+          persist-credentials: false
+
+      - name: Check the commit messages
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 script/check_commits.py "$BASE" "$HEAD"
+
   passed:
     # The one check branch protection needs to require. A skipped job had
     # nothing to check, as none of its files changed.
     name: CI passed
     if: always()
-    needs: [changes, lint, test, library, quality-scale, version, hassfest, hacs]
+    needs:
+      [changes, lint, test, library, quality-scale, version, hassfest, hacs, commits]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

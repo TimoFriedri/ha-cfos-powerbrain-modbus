@@ -1,7 +1,8 @@
 """Check the test coverage of every module against the quality scale.
 
 Silver's test-coverage rule asks for above 95 % in every module of the
-integration, Bronze's config-flow-test-coverage for all of the config flow.
+integration, Bronze's config-flow-test-coverage for all of the config flow;
+branches count too (pyproject.toml).
 Reads the report that ``pytest --cov --cov-report=json`` writes.
 
 Usage: python script/check_coverage.py [coverage.json]

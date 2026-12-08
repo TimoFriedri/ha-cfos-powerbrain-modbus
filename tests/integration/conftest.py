@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from datetime import timedelta
+from typing import override
 from unittest.mock import PropertyMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
@@ -28,6 +29,13 @@ from tests.registers import SERIAL, charging_manager, s0_meter, wallbox
 
 HOST = "192.168.1.50"
 ENTRY_DATA = {CONF_HOST: HOST, CONF_PORT: 4701, CONF_UNIT_ID: 1}
+
+
+def state_of(hass: HomeAssistant, entity_id: str) -> str:
+    """The state of an entity that has to exist."""
+    current = hass.states.get(entity_id)
+    assert current is not None, entity_id
+    return current.state
 
 
 async def poll(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
@@ -63,6 +71,7 @@ class ReopenableMockConnection(MockModbusConnection):
 
     closed_count = 0
 
+    @override
     async def close(self) -> None:
         """Close the link, but allow a later hold to use it again."""
         await super().close()

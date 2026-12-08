@@ -1,17 +1,18 @@
 """The Charging Manager's SunSpec Modbus server.
 
 The cFos Charging Manager built into the cFos Power Brain Wallbox and
-Controller is reached separately from the controller's own units. Once its
-SunSpec server is switched on under "Address settings" in the "Modbus/SunSpec
-Server" section of the Charging Manager configuration, it answers on the TCP port and Modbus ID set there. Its
-values sit in SunSpec models from register 40000 on: the common model, seven
-meter models, then the custom models 60000 (parameters), 60001 (flags) and
-60002 (variables). cFos may add values to the models, so the addresses are
-discovered by scanning the model chain.
+Controller is reached separately from the controller's own units: through its
+SunSpec server, switched on under "Address settings" in the "Modbus/SunSpec
+Server" section of its configuration, at the TCP port and Modbus ID set there.
+Its values sit in SunSpec models from register 40000 on: the common model,
+seven meter models, then the custom models 60000 (parameters), 60001 (flags)
+and 60002 (variables). cFos may add values to the models, so the addresses
+are found by scanning the model chain.
 """
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Any, Final, override
 
 from modbus_connection.model import Component, FloatField, float32 as scaled_float32
@@ -31,6 +32,8 @@ from .validators import float32 as float32_value, in_range
 if TYPE_CHECKING:
     from modbus_connection import ModbusUnit
     from modbus_connection.model.sunspec import SunSpecModel, SunSpecModels
+
+_LOGGER = logging.getLogger(__name__)
 
 SUNSPEC_BASE_ADDRESS: Final = 40000
 DEFAULT_CHARGING_MANAGER_PORT: Final = 502
@@ -56,7 +59,7 @@ demand, total consumers, total producers, PV surplus, used wallbox power,
 available wallbox power and error power. The keys are part of unique IDs."""
 
 _MAX_CURRENT: Final = 1000.0
-"""Highest current accepted for a Charging Manager parameter, in A."""
+"""Highest current accepted for a Charging Manager parameter, in A; ours, not cFos'."""
 
 
 def _milliamps(offset: int) -> FloatField:
@@ -182,9 +185,16 @@ class CmVariables(SunSpecComponent):
 
 
 class CmVariablesLongName(SunSpecComponent):
-    """Model 60002 in the layout of the register table: 23 registers each."""
+    """Model 60002 with 23 registers per variable, as cFos' register table once showed."""
 
     variables = model_length_group(CmVariableLongName, start=2, stride=23)
+
+
+def find_variable(
+    variables: CmVariables | CmVariablesLongName, name: str
+) -> CmVariable | CmVariableLongName | None:
+    """The first variable called ``name``; names match exactly, case included."""
+    return next((v for v in variables.variables if v.name == name), None)
 
 
 def _is_name(words: list[int]) -> bool:
@@ -208,9 +218,9 @@ async def _async_variables(
 ) -> CmVariables | CmVariablesLongName | None:
     """Place the variables, in whichever layout the model's contents fit.
 
-    The cFos documentation describes 22 registers per variable in its text and
-    23 in its register table. Pick the layout that divides the model and
-    whose every name reads as text; None if neither fits.
+    cFos' page shows 22 registers per variable; its register table once showed
+    23. Pick the layout that divides the model and whose every name reads as
+    text; None if neither fits.
     """
     if model.length == 0:
         return None
@@ -224,6 +234,11 @@ async def _async_variables(
             for start in range(0, model.length, stride)
         ):
             return component(unit, model)
+    _LOGGER.warning(
+        "The Charging Manager's %s registers of variables fit no known layout: "
+        "a name that is empty or not printable ASCII? The variables are left out",
+        model.length,
+    )
     return None
 
 
@@ -304,8 +319,20 @@ class CfosChargingManager(CfosDevice):
             raise UnsupportedDeviceError("The SunSpec server has no common model")
         self.common = CmCommon(unit, common)
         await self.common.async_update()
+        _LOGGER.debug(
+            "Charging Manager models: %s",
+            ", ".join(f"{m.model_id}@{m.address}" for m in models.chain),
+        )
 
-        for name, meter in zip(METERS, models.get(METER_MODEL, []), strict=False):
+        meters = models.get(METER_MODEL, [])
+        if len(meters) != len(METERS):
+            _LOGGER.warning(
+                "The Charging Manager has %s meter models instead of %s; "
+                "the values are placed in cFos' documented order",
+                len(meters),
+                len(METERS),
+            )
+        for name, meter in zip(METERS, meters, strict=False):
             setattr(self, name, CmMeter(unit, meter))
         if (parameters := models.first(PARAMETERS_MODEL)) is not None:
             if parameters.length >= 14:
@@ -330,9 +357,9 @@ class CfosChargingManager(CfosDevice):
 
         Raises ``KeyError`` if the Charging Manager has no variable ``name``.
         """
-        if self.variables is not None:
-            for variable in self.variables.variables:
-                if variable.name == name:
-                    await variable.write("value", value)
-                    return
-        raise KeyError(name)
+        if (
+            self.variables is None
+            or (variable := find_variable(self.variables, name)) is None
+        ):
+            raise KeyError(name)
+        await variable.write("value", value)

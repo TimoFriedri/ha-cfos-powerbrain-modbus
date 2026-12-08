@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from modbus_connection.mock import MockModbusUnit
 from modbus_connection.model.sunspec import SunSpecMapShiftError
 import pytest
@@ -158,3 +160,72 @@ async def test_raw_dump_covers_the_common_model(unit: MockModbusUnit) -> None:
     assert raw["holding"][40002] == 1
     assert 40098 in raw["holding"]
     assert set(cm.private_registers) == set(range(40052, 40068))  # SN, offset 50
+
+
+@pytest.mark.parametrize(
+    ("layout", "parameters", "limit", "flags", "variables"),
+    [
+        ({"parameters": None}, False, False, True, True),
+        ({"parameters": 6}, False, False, True, True),  # 12 registers, < 14
+        ({"parameters": 7}, True, False, True, True),  # 14: no limit at 16
+        ({"flags": False}, True, True, False, True),
+        ({"variables": None}, True, True, True, False),
+        ({"variables": ()}, True, True, True, False),  # an empty model
+        ({"variables": ("bad\x01name",)}, True, True, True, False),  # fits no layout
+    ],
+)
+async def test_models_left_out_or_short(
+    mock_modbus_unit: MockModbusUnit,
+    layout: dict[str, Any],
+    parameters: bool,
+    limit: bool,
+    flags: bool,
+    variables: bool,
+) -> None:
+    """Each model is optional; a short model 60000 serves what it holds."""
+    mock_modbus_unit.holding.update(charging_manager(**layout))
+    cm = CfosChargingManager(mock_modbus_unit)
+    await cm.async_update()
+
+    assert (cm.parameters is not None) is parameters
+    assert (cm.limit is not None) is limit
+    assert (cm.flags is not None) is flags
+    assert (cm.variables is not None) is variables
+    assert cm.variable_names == (["pv_mode", "night_rate"] if variables else [])
+
+
+async def test_no_common_model(mock_modbus_unit: MockModbusUnit) -> None:
+    mock_modbus_unit.holding.update(charging_manager(common=False))
+    cm = CfosChargingManager(mock_modbus_unit)
+
+    with pytest.raises(UnsupportedDeviceError, match="no common model"):
+        await cm.async_update()
+
+
+def test_before_setup(mock_modbus_unit: MockModbusUnit) -> None:
+    """Nothing to redact or report before the scan placed the models."""
+    cm = CfosChargingManager(mock_modbus_unit)
+
+    assert list(cm.private_registers) == []
+    assert cm.summary() == {"firmware": None}
+
+
+async def test_unreadable_variables_are_logged(
+    mock_modbus_unit: MockModbusUnit, caplog: pytest.LogCaptureFixture
+) -> None:
+    mock_modbus_unit.holding.update(charging_manager(variables=("bad\x01name",)))
+    await CfosChargingManager(mock_modbus_unit).async_update()
+
+    assert "fit no known layout" in caplog.text
+
+
+async def test_fewer_meter_models_are_logged(
+    mock_modbus_unit: MockModbusUnit, caplog: pytest.LogCaptureFixture
+) -> None:
+    mock_modbus_unit.holding.update(charging_manager(meters=5))
+    cm = CfosChargingManager(mock_modbus_unit)
+    await cm.async_update()
+
+    assert "has 5 meter models instead of 7" in caplog.text
+    assert cm.wallbox_available is None
+    assert cm.fault is None

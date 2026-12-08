@@ -9,7 +9,7 @@
       "cannot_connect": "Verbindung fehlgeschlagen: {error}",
       "charging_manager_cannot_connect": "Verbindung zum Charging Manager fehlgeschlagen: {error}",
       "charging_manager_not_found": "Der SunSpec-Server des Charging Managers antwortet unter diesem Port und dieser Modbus-ID nicht. Unter „Adress-Einstellungen“ im Abschnitt „Modbus/SunSpec Server“ in der Konfiguration des Charging Managers einschalten.",
-      "not_cfos": "Das Gerät antwortet, ist aber keine cFos Power Brain Wallbox und kein cFos Power Brain Controller.",
+      "not_found": "Das Gerät antwortet, ist aber keine cFos Power Brain Wallbox und kein cFos Power Brain Controller.",
       "unknown": "Unerwarteter Fehler, siehe Protokoll."
     },
     "step": {
@@ -242,16 +242,28 @@
       "message": "Der Charging Manager ist für {title} nicht aktiviert. In den Optionen der Integration aktivieren."
     },
     "communication_error": {
-      "message": "Fehler bei der Kommunikation mit der Wallbox: {error}"
+      "message": "Kommunikation fehlgeschlagen: {error}"
     },
     "invalid_value": {
-      "message": "Die Wallbox akzeptiert diesen Wert nicht: {error}"
+      "message": "Das Gerät akzeptiert diesen Wert nicht: {error}"
+    },
+    "invalid_value_above_cable_rating": {
+      "message": "{value} A liegt über der Belastbarkeit des eingesteckten Kabels von {rating} A."
+    },
+    "invalid_value_not_finite": {
+      "message": "{value} ist keine Zahl, die das Gerät speichern kann."
+    },
+    "invalid_value_off_or_out_of_range": {
+      "message": "{value} ist weder 0 (aus) noch zwischen {low} und {high}."
+    },
+    "invalid_value_out_of_range": {
+      "message": "{value} liegt außerhalb von {low} bis {high}."
     },
     "models_moved": {
       "message": "Die SunSpec-Modelle des Charging Managers haben sich verschoben; wird neu eingerichtet."
     },
     "no_component_answered": {
-      "message": "Die Wallbox hat auf keine Registerabfrage geantwortet."
+      "message": "Keine Registerabfrage wurde beantwortet."
     },
     "other_wallbox": {
       "message": "Unter dieser Adresse antwortet ein anderer cFos-Controller: Seriennummer {found} statt {expected}. Mit „Neu konfigurieren“ die Adresse dieser Wallbox einstellen."
@@ -266,13 +278,15 @@
       "message": "Das Gerät meldet sich nicht als cFos Power Brain Wallbox oder Controller."
     },
     "write_failed": {
-      "message": "Schreiben an die Wallbox fehlgeschlagen: {error}"
+      "message": "Schreiben fehlgeschlagen: {error}"
     }
   },
   "options": {
     "error": {
       "charging_manager_cannot_connect": "Verbindung zum Charging Manager fehlgeschlagen: {error}",
       "charging_manager_not_found": "Der SunSpec-Server des Charging Managers antwortet unter diesem Port und dieser Modbus-ID nicht. Unter „Adress-Einstellungen“ im Abschnitt „Modbus/SunSpec Server“ in der Konfiguration des Charging Managers einschalten.",
+      "s0_meter_cannot_connect": "Verbindung zu S0-Zähler {number} fehlgeschlagen: {error}",
+      "s0_meter_not_found": "S0-Zähler {number} hat geantwortet, aber nicht als Eingang eines cFos Power Brain Controllers.",
       "unknown": "Unerwarteter Fehler, siehe Protokoll."
     },
     "step": {

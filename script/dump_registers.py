@@ -90,7 +90,7 @@ async def _dump(device: CfosDevice, *, raw: bool, redact: bool) -> dict[str, Any
 
 
 async def main() -> int:
-    """Dump the wallbox and the requested S0 meters as JSON."""
+    """Dump the wallbox, the S0 meters and the Charging Manager asked for, as JSON."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("host", help="IP address or host name of the wallbox")
     parser.add_argument("--port", type=int, default=DEFAULT_EVSE_PORT)

@@ -1,4 +1,4 @@
-"""Talk to a cFos Power Brain Wallbox over Modbus.
+"""Talk to a cFos Power Brain Wallbox and its Charging Manager over Modbus.
 
 A standalone device library built on ``modbus-connection``. It takes a
 ``ModbusUnit`` and knows nothing about Home Assistant, so it can move to its
@@ -19,6 +19,7 @@ from .charging_manager import (
     CmParameters,
     CmVariables,
     CmVariablesLongName,
+    find_variable,
 )
 from .const import (
     DEFAULT_EVSE_PORT,
@@ -42,6 +43,7 @@ from .enums import ChargePilotState, PhaseRelay, S0Inputs, S0Phases
 from .evse import EvseHealth, EvseMeter, EvseSettings, EvseStatus
 from .identity import Identity
 from .s0_meter import S0MeterReadings, S0MeterSettings
+from .validators import InvalidValueError
 
 __all__ = [
     "DEFAULT_CHARGING_MANAGER_PORT",
@@ -73,6 +75,7 @@ __all__ = [
     "EvseSettings",
     "EvseStatus",
     "Identity",
+    "InvalidValueError",
     "PhaseRelay",
     "PowerBrainUnit",
     "S0Inputs",
@@ -80,4 +83,5 @@ __all__ = [
     "S0MeterSettings",
     "S0Phases",
     "UnsupportedDeviceError",
+    "find_variable",
 ]

@@ -155,15 +155,24 @@ def _meter(power: float) -> list[int]:
 
 
 def charging_manager(
-    *, variables: tuple[str, ...] = ("pv_mode", "night_rate"), name_registers: int = 20
+    *,
+    variables: tuple[str, ...] | None = ("pv_mode", "night_rate"),
+    name_registers: int = 20,
+    parameters: int | None = 8,
+    flags: bool = True,
+    common: bool = True,
+    meters: int = len(CM_METER_POWER),
 ) -> dict[int, int | list[int]]:
     """The SunSpec map of a Charging Manager, laid out as cFos documents it.
 
-    ``name_registers`` picks the variable layout: 20 (as the text describes)
-    or 21 (as the register table shows).
+    ``name_registers`` picks the variable layout: 20, as cFos' page shows, or
+    21, as its register table once showed. ``parameters`` is the number of
+    floats in model 60000; None, like ``variables``, leaves the model out,
+    and so does False for ``flags`` and ``common``. ``meters`` is the number
+    of meter models.
     """
     words: list[int] = [0x5375, 0x6E53]  # "SunS"
-    common = (
+    common_model = (
         ascii_words("cFos", 16)
         + ascii_words("Charging Manager", 16)
         + ascii_words("", 8)
@@ -171,19 +180,24 @@ def charging_manager(
         + ascii_words(CM_SERIAL, 16)
         + [1, 0x8000]
     )
-    words += [1, len(common), *common]
-    for power in CM_METER_POWER.values():
+    if common:
+        words += [1, len(common_model), *common_model]
+    for power in list(CM_METER_POWER.values())[:meters]:
         words += [213, 124, *_meter(power)]
-    parameters: list[int] = []
-    for value in (63000.0, 2000.0, 1000.0, 32000.0, 20000.0, 1.0, 0.0, 100.0):
-        parameters += float_words(value)
-    words += [60000, len(parameters), *parameters]
-    flags = [0] * 32
-    flags[2] = 1  # CM._flag3 is set
-    words += [60001, len(flags), *flags]
-    block: list[int] = []
-    for index, name in enumerate(variables):
-        block += ascii_words(name, name_registers) + float_words(float(index + 1))
-    words += [60002, len(block), *block]
+    if parameters is not None:
+        values = (63000.0, 2000.0, 1000.0, 32000.0, 20000.0, 1.0, 0.0, 100.0)
+        parameter_words: list[int] = []
+        for value in values[:parameters]:
+            parameter_words += float_words(value)
+        words += [60000, len(parameter_words), *parameter_words]
+    if flags:
+        flag_words = [0] * 32
+        flag_words[2] = 1  # CM._flag3 is set
+        words += [60001, len(flag_words), *flag_words]
+    if variables is not None:
+        block: list[int] = []
+        for index, name in enumerate(variables):
+            block += ascii_words(name, name_registers) + float_words(float(index + 1))
+        words += [60002, len(block), *block]
     words += [0xFFFF, 0]
     return {40000: words}

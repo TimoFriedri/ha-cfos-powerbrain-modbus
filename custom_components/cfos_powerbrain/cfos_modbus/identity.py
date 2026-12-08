@@ -15,7 +15,7 @@ def _major_minor(word: int | None) -> str | None:
 
 
 class Identity(Component):
-    """Who the device is. Read once at setup; it never changes while running."""
+    """Who the device is; read once at setup."""
 
     register_ranges = ((8000, 8031),)
 
