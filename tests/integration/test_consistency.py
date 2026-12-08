@@ -24,6 +24,7 @@ from custom_components.cfos_powerbrain.cfos_modbus import (
     CfosDevice,
     CfosS0Meter,
     CfosWallbox,
+    InvalidValueError,
 )
 from custom_components.cfos_powerbrain.entity import (
     CfosEntityDescription,
@@ -148,3 +149,14 @@ async def test_descriptions_match_the_components() -> None:
                     value_fn(component)  # reads what it names
                 checked += 1
     assert checked > 40
+
+
+def test_every_refusal_is_translated() -> None:
+    """Each rule of InvalidValueError has a message, with the rule's numbers."""
+    english = _load(INTEGRATION / "translations" / "en.json")["exceptions"]
+
+    for reason, message in InvalidValueError.MESSAGES.items():
+        key = f"invalid_value_{reason}"
+        assert key in english, key
+        translated = set(re.findall(r"\{(\w+)\}", english[key]["message"]))
+        assert translated == set(re.findall(r"\{(\w+)\}", message)), key

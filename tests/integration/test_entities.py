@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from unittest.mock import patch
 
 from freezegun.api import FrozenDateTimeFactory
 from modbus_connection import ModbusTimeoutError
@@ -405,6 +406,35 @@ async def test_cable_override_above_the_cable_rating(
             {
                 ATTR_ENTITY_ID: "number.cfos_power_brain_wallbox_cable_current_override",
                 ATTR_VALUE: 20,
+            },
+            blocking=True,
+        )
+    assert writes == []
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_other_refusal_of_the_library(
+    hass: HomeAssistant, evse: MockModbusUnit
+) -> None:
+    """A ValueError that names no rule is passed on with its text."""
+    writes = record_writes(evse)
+
+    with (
+        patch(
+            "custom_components.cfos_powerbrain.cfos_modbus.evse.EvseStatus.write",
+            side_effect=ValueError("cannot scale"),
+        ),
+        pytest.raises(
+            HomeAssistantError,
+            match=r"^The device does not accept this value: cannot scale",
+        ),
+    ):
+        await hass.services.async_call(
+            "number",
+            SERVICE_SET_VALUE,
+            {
+                ATTR_ENTITY_ID: "number.cfos_power_brain_wallbox_charging_current_limit",
+                ATTR_VALUE: 10,
             },
             blocking=True,
         )

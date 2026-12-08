@@ -578,3 +578,24 @@ async def test_variables_with_names_alike_get_their_own_ids(
         f"{SERIAL}_charging_manager_variable_pv_mode",
         f"{SERIAL}_charging_manager_variable_pv_mode_2",
     }
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_with_manager")
+async def test_flash_write_after_the_models_moved(
+    hass: HomeAssistant, manager_unit: MockModbusUnit
+) -> None:
+    """The read before a flash write finds the models moved: a failed write."""
+    manager_unit.holding.update({40952: [0xFFFF, 0]})  # 60000 is gone from its place
+    writes = record_writes(manager_unit)
+
+    with pytest.raises(HomeAssistantError, match=r"^Writing failed"):
+        await hass.services.async_call(
+            "number",
+            SERVICE_SET_VALUE,
+            {
+                ATTR_ENTITY_ID: "number.cfos_charging_manager_maximum_total_current",
+                ATTR_VALUE: 50.0,
+            },
+            blocking=True,
+        )
+    assert writes == []
