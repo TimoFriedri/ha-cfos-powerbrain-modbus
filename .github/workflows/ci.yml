@@ -65,6 +65,8 @@ jobs:
               - custom_components/**
               - tests/**
               - script/check_coverage.py
+              - script/check_commits.py
+              - script/check_version.py
               - script/modbus_requirements.py
             library:
               - *workflow

@@ -24,6 +24,7 @@ users: [README](README.md).
 | `custom_components/cfos_powerbrain/cfos_modbus/` | Vendored device library on `modbus-connection`, **no Home Assistant imports** |
 | `tests/lib/` | Library tests, without Home Assistant |
 | `tests/integration/` | Integration tests, only the Modbus transport mocked |
+| `tests/scripts/` | Tests of the scripts in `script/` |
 | `tests/registers.py` | Register images of wallbox, S0 meters, Charging Manager; write recorder |
 | `script/dump_registers.py` | Reads a real device without Home Assistant, for bug reports |
 | `script/check_*.py` | Checks of CI and pre-commit: coverage, quality scale, version, commit messages |
