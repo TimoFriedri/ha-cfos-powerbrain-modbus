@@ -144,7 +144,7 @@ jobs:
         env:
           PRERELEASE: ${{ matrix.home-assistant == 'beta' && 'allow' || 'disallow' }}
         run: |
-          uv pip install --upgrade --prerelease "$PRERELEASE" pytest-homeassistant
+          uv pip install --upgrade --prerelease "$PRERELEASE" "pytest-homeassistant[bluetooth]"
           uv pip install $(uv run --no-sync python script/modbus_requirements.py)
 
       - name: Pytest
